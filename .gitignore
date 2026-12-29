@@ -1,0 +1,6 @@
+/target
+*.exe
+*.xlsx
+*.csv
+.DS_Store
+Thumbs.db

@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/puentes-core",
+    "crates/puentes-app",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+
+[profile.release]
+strip = true
+opt-level = 3
