@@ -1,47 +1,11 @@
-use crate::rk4::{StructureParams, TmdMode};
+use crate::rk4::StructureParams;
 use crate::soil::SoilKind;
 
-/// Richter magnitude quick-select presets matching the original simulator.
-#[derive(Debug, Clone, Copy)]
-pub struct RichterPreset {
-    pub label: &'static str,
-    pub mw: f64,
-    pub desc: &'static str,
-}
-
-pub const RICHTER_PRESETS: [RichterPreset; 5] = [
-    RichterPreset {
-        label: "Micro (Mw 2.0)",
-        mw: 2.0,
-        desc: "Imperceptible",
-    },
-    RichterPreset {
-        label: "Menor (Mw 3.5)",
-        mw: 3.5,
-        desc: "Perceptible leve",
-    },
-    RichterPreset {
-        label: "Moderado (Mw 5.0)",
-        mw: 5.0,
-        desc: "Daños menores",
-    },
-    RichterPreset {
-        label: "Fuerte (Mw 6.5)",
-        mw: 6.5,
-        desc: "Daños moderados",
-    },
-    RichterPreset {
-        label: "Mayor (Mw 7.5)",
-        mw: 7.5,
-        desc: "Daños severos",
-    },
-];
-
-/// Complete engineering scenarios for rapid comparative exploration.
-#[derive(Debug, Clone, Copy)]
+/// A complete starting point: earthquake, soil and bridge. The control mode is left to the
+/// user, so every scenario can be compared with and without a damper.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScenarioPreset {
     pub name: &'static str,
-    pub subtitle: &'static str,
     pub rho: f64,
     pub g_gpa: f64,
     pub f0: f64,
@@ -49,14 +13,18 @@ pub struct ScenarioPreset {
     pub soil: SoilKind,
     pub sand_amp: f64,
     pub clay_amp: f64,
-    pub mode: TmdMode,
     pub structure: StructureParams,
+}
+
+impl std::fmt::Display for ScenarioPreset {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name)
+    }
 }
 
 pub const SCENARIO_PRESETS: [ScenarioPreset; 4] = [
     ScenarioPreset {
-        name: "Base en Roca",
-        subtitle: "Mw 5.0 · Sin control",
+        name: "Moderado en roca",
         rho: 2700.0,
         g_gpa: 30.0,
         f0: 2.0,
@@ -64,7 +32,6 @@ pub const SCENARIO_PRESETS: [ScenarioPreset; 4] = [
         soil: SoilKind::Rock,
         sand_amp: 2.0,
         clay_amp: 2.0,
-        mode: TmdMode::None,
         structure: StructureParams {
             ms: 10_000.0,
             ks: 4_000_000.0,
@@ -76,8 +43,7 @@ pub const SCENARIO_PRESETS: [ScenarioPreset; 4] = [
         },
     },
     ScenarioPreset {
-        name: "Arcilla + NS-TMD",
-        subtitle: "Mw 6.5 · ×2.3 · α = -0.35",
+        name: "Fuerte en arcilla",
         rho: 2400.0,
         g_gpa: 18.0,
         f0: 2.5,
@@ -85,7 +51,6 @@ pub const SCENARIO_PRESETS: [ScenarioPreset; 4] = [
         soil: SoilKind::Clay,
         sand_amp: 2.1,
         clay_amp: 2.3,
-        mode: TmdMode::NsTmd,
         structure: StructureParams {
             ms: 12_000.0,
             ks: 3_600_000.0,
@@ -97,8 +62,7 @@ pub const SCENARIO_PRESETS: [ScenarioPreset; 4] = [
         },
     },
     ScenarioPreset {
-        name: "Arena + TMD Clásico",
-        subtitle: "Mw 6.0 · ×2.2 · μ = 5%",
+        name: "Fuerte en arena",
         rho: 2500.0,
         g_gpa: 22.0,
         f0: 3.0,
@@ -106,7 +70,6 @@ pub const SCENARIO_PRESETS: [ScenarioPreset; 4] = [
         soil: SoilKind::Sand,
         sand_amp: 2.2,
         clay_amp: 2.0,
-        mode: TmdMode::Tmd,
         structure: StructureParams {
             ms: 10_000.0,
             ks: 4_000_000.0,
@@ -118,8 +81,7 @@ pub const SCENARIO_PRESETS: [ScenarioPreset; 4] = [
         },
     },
     ScenarioPreset {
-        name: "Sismo Severo · Resonancia",
-        subtitle: "Mw 7.5 · Arcilla ×2.5 · NS-TMD",
+        name: "Mayor, en resonancia",
         rho: 2200.0,
         g_gpa: 12.0,
         f0: 3.2,
@@ -127,7 +89,6 @@ pub const SCENARIO_PRESETS: [ScenarioPreset; 4] = [
         soil: SoilKind::Clay,
         sand_amp: 2.4,
         clay_amp: 2.5,
-        mode: TmdMode::NsTmd,
         structure: StructureParams {
             ms: 10_000.0,
             ks: 4_000_000.0,

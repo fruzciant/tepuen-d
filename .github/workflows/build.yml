@@ -1,49 +1,169 @@
-name: Build Native Binaries
+name: Ejecutables
 
+# Cada cambio en main compila y prueba en los tres sistemas.
+# Una etiqueta de versión (v1.0.0) publica además los paquetes en Releases.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MACOSX_DEPLOYMENT_TARGET: "11.0"
+
 jobs:
   build:
-    name: Build (${{ matrix.os }})
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            artifact: puentes-linux-x86_64
-            bin: target/release/puentes
-          - os: macos-latest
-            artifact: puentes-macos-arm64
-            bin: target/release/puentes
-          - os: windows-latest
-            artifact: puentes-windows-x86_64.exe
-            bin: target/release/puentes.exe
+          # Ubuntu 22.04 para que funcione también en distribuciones con glibc 2.35.
+          - { name: Linux, os: ubuntu-22.04, package: puentes-linux-x86_64.tar.gz }
+          - { name: macOS, os: macos-latest, package: puentes-macos-universal.zip }
+          - { name: Windows, os: windows-latest, package: puentes-windows-x86_64.zip }
+    defaults:
+      run:
+        shell: bash
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Install Linux dependencies
+      - name: Instalar Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Pruebas
+        run: cargo test --workspace --locked
+
+      - name: Compilar (Linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwayland-dev libxkbcommon-dev libxcb1-dev libfontconfig1-dev libfreetype6-dev libgtk-3-dev
+          cargo build --release --locked -p puentes-app
+          mkdir -p dist/puentes
+          cp target/release/puentes LICENSE dist/puentes/
+          cp crates/puentes-app/assets/fonts/OFL.txt dist/puentes/IBM-Plex-OFL.txt
+          tar -C dist -czf "${{ matrix.package }}" puentes
 
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Compilar (macOS, Intel y Apple Silicon)
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          cargo build --release --locked -p puentes-app --target x86_64-apple-darwin --target aarch64-apple-darwin
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          contents=dist/Puentes.app/Contents
+          mkdir -p "$contents/MacOS" "$contents/Resources"
+          lipo -create -output "$contents/MacOS/puentes" \
+            target/x86_64-apple-darwin/release/puentes \
+            target/aarch64-apple-darwin/release/puentes
+          cp LICENSE "$contents/Resources/"
+          cp crates/puentes-app/assets/fonts/OFL.txt "$contents/Resources/IBM-Plex-OFL.txt"
+          sed "s/@VERSION@/$version/" packaging/Info.plist > "$contents/Info.plist"
+          plutil -lint "$contents/Info.plist"
+          codesign --force --sign - dist/Puentes.app
+          codesign --verify --strict dist/Puentes.app
+          ditto -c -k --keepParent dist/Puentes.app "${{ matrix.package }}"
 
-      - name: Run unit tests
-        run: cargo test --workspace
+      - name: Compilar (Windows)
+        if: runner.os == 'Windows'
+        env:
+          # Incluye el runtime de Visual C++ para no pedir su instalación.
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked -p puentes-app
+          mkdir -p dist/puentes
+          cp target/release/puentes.exe LICENSE dist/puentes/
+          cp crates/puentes-app/assets/fonts/OFL.txt dist/puentes/IBM-Plex-OFL.txt
+          cd dist && 7z a -tzip "../${{ matrix.package }}" puentes
 
-      - name: Build release binary
-        run: cargo build --release -p puentes-app
+      - name: Abrir la aplicación (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb imagemagick libxkbcommon-x11-0 x11-utils
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1440x900x24 &
+          sleep 2
+          ./dist/puentes/puentes &
+          app=$!
+          sleep 12
+          import -window root captura.png
+          kill -0 "$app"
+          kill "$app"
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Abrir la aplicación (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          open dist/Puentes.app
+          sleep 12
+          screencapture -x captura.png || echo "::warning::No se pudo tomar la captura"
+          pgrep -x puentes
+          pkill -x puentes
+
+      - name: Abrir la aplicación (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Start-Process dist/puentes/puentes.exe -PassThru
+          Start-Sleep 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $image.Save("$PWD/captura.png")
+          if ($app.HasExited) { throw "La aplicación se cerró con el código $($app.ExitCode)" }
+          Stop-Process -Id $app.Id
+
+      - name: Guardar la captura
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.bin }}
+          name: captura-${{ matrix.name }}
+          path: captura.png
+          if-no-files-found: ignore
+
+      - name: Guardar el paquete
+        uses: actions/upload-artifact@v7
+        with:
+          name: paquete-${{ matrix.name }}
+          path: ${{ matrix.package }}
+          if-no-files-found: error
+
+  release:
+    name: Publicar versión
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Comprobar que la etiqueta coincide con la versión
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "$GITHUB_REF_NAME" = "v$version"
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: paquete-*
+          path: paquetes
+          merge-multiple: true
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd paquetes
+          sha256sum puentes-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Puentes ${GITHUB_REF_NAME#v}" --notes-file ../packaging/descargas.md \
+            puentes-* SHA256SUMS.txt

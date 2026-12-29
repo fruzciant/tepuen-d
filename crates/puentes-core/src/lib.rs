@@ -4,12 +4,15 @@ pub mod rk4;
 pub mod soil;
 pub mod waves;
 
-pub use export::{ExportError, StudyRecorder, TrialRecord, VarGroup, VarKey, VarSelection};
-pub use presets::{RICHTER_PRESETS, RichterPreset, SCENARIO_PRESETS, ScenarioPreset};
+pub use export::{
+    CellValue, ExportError, ExportSnapshot, Peaks, StudyRecorder, TrialRecord, VarGroup, VarKey,
+    VarSelection,
+};
+pub use presets::{SCENARIO_PRESETS, ScenarioPreset};
 pub use rk4::{
-    BatchComparison, BatchTrajectory, LiveSimulator, Sample, StabilityResult, StructureParams,
-    TmdMode, build_accelerogram, ground_accel, ricker_wave, run_batch_comparison, run_simulation,
-    stability_check,
+    BATCH_DURATION_S, BatchComparison, BatchTrajectory, MW_RANGE, MW_REGRESSION_MIN,
+    SITE_DISTANCE_KM, StabilityResult, StructureParams, TmdMode, peak_rock_accel,
+    run_batch_comparison, sample_at, stability_check,
 };
 pub use soil::{SoilKind, SoilMeta, SoilWaveParams, calc_soil_wave, soil_amp_factor};
 pub use waves::{

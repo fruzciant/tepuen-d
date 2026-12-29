@@ -16,8 +16,8 @@ impl SoilKind {
             SoilKind::Rock => SoilMeta {
                 kind: SoilKind::Rock,
                 id: "rock",
-                name: "Suelo Rocoso",
-                short_label: "ROCA",
+                name: "Suelo rocoso",
+                short_label: "Roca",
                 vs: 1200.0,
                 rho: 2500.0,
                 humidity: 0.02,
@@ -29,8 +29,8 @@ impl SoilKind {
             SoilKind::Clay => SoilMeta {
                 kind: SoilKind::Clay,
                 id: "clay",
-                name: "Suelo Arcilloso",
-                short_label: "ARCILLA",
+                name: "Suelo arcilloso",
+                short_label: "Arcilla",
                 vs: 120.0,
                 rho: 1500.0,
                 humidity: 0.80,
@@ -42,8 +42,8 @@ impl SoilKind {
             SoilKind::Sand => SoilMeta {
                 kind: SoilKind::Sand,
                 id: "sand",
-                name: "Suelo Arenoso",
-                short_label: "ARENA",
+                name: "Suelo arenoso",
+                short_label: "Arena",
                 vs: 150.0,
                 rho: 1800.0,
                 humidity: 0.35,

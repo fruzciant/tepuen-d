@@ -1,33 +1,64 @@
-# Puentes · Simulador Sísmico Nativo
+# Puentes
 
-Reconstrucción nativa en **Rust + `iced` (GPU `wgpu` / fallback `tiny-skia`)** del simulador de propagación sísmica y disipación de energía mecánica en puentes atirantados, diseñada para **Linux, macOS y Windows** sin navegador ni WebView embebido.
+Simulador de la respuesta de un puente atirantado ante un sismo, con tres configuraciones: sin control, con amortiguador de masa sintonizada (TMD) y con amortiguador de rigidez negativa (NS-TMD).
 
-## Arquitectura
+Es una aplicación nativa escrita en Rust con [iced](https://iced.rs), sin navegador ni WebView.
 
-- **`crates/puentes-core`**: motor físico puro (sin GUI) y pruebas unitarias.
-  - Propagación de ondas de cuerpo (P y S), escalamiento de magnitud Brune (1970) y modelo de 8 capas terrestres con zona de sombra de ondas S en el núcleo externo líquido.
-  - Tipos de suelo (Roca, Arcilla, Arena), amplificación de sitio y ondas superficiales Love y Rayleigh.
-  - Integrador Runge-Kutta de 4.º orden (RK4) con sub-pasos fijos ($\Delta t \le 2\text{ ms}$) para estabilidad numérica en tiempo real, ondícula de Ricker, modos **Sin control**, **TMD** y **NS-TMD** (rigidez negativa) con verificación analítica de estabilidad $\alpha > -1/(1+\mu\gamma^2)$.
-  - Grabador de estudios experimentales (36 variables en 6 grupos) y exportación nativa a **Excel (`.xlsx`, 3 hojas)** y **CSV (`.csv`)**.
-- **`crates/puentes-app`**: aplicación de escritorio nativa acelerada por GPU con dos temas intercambiables (**Claro técnico** y **Oscuro de laboratorio**) y 4 vistas especializadas:
-  1. **Puente y NS-TMD**: animación del puente atirantado accionada por RK4, sismógrafo multicanal en vivo, sintonización SDOF/TMD/NS-TMD y esquema mecánico.
-  2. **Ondas P/S y Tierra**: onda viajera $u(x,t)$, oscilación $u(0,t)$, curvas $v(\rho)$ y $T(f)$, diagrama de fase, energía y corte geológico interactivo 2D.
-  3. **Suelos: Love y Rayleigh**: perfil de suelo 2D con puente, ondas Love y Rayleigh (con órbitas elípticas retrógradas), comparativa de amplitudes y tabla completa.
-  4. **Comparativa y Exportar**: superposición determinista de 12 s (Sin control vs TMD vs NS-TMD), registro de pruebas y exportación directa `.xlsx` / `.csv`.
+![Sección Puente](docs/capturas/puente-claro.png)
 
-## Compilación y ejecución
+## Descargar
+
+En [Releases](https://github.com/fruzciant/puentes/releases/latest) están los paquetes para Windows, macOS y Linux, con las instrucciones para abrirlos. No hay que instalar nada más.
+
+## Secciones
+
+| Sección | Qué responde |
+|---|---|
+| Puente | Cuánto menos se mueve el puente con cada amortiguador. La silueta punteada es el mismo puente sin control |
+| Ondas | Cómo viajan las ondas P y S en cada capa de la Tierra, y cómo se relacionan velocidad, densidad, frecuencia y período |
+| Suelos | Cuánto amplifica cada suelo el mismo sismo, con ondas de Love y de Rayleigh a la misma escala |
+| Comparar | Las tres respuestas superpuestas, con sus picos y reducciones |
+| Estudio | Registro de pruebas con hasta 36 variables y exportación a Excel o CSV |
+
+El tema claro y el oscuro se cambian desde el menú.
+
+## Teclado
+
+| Tecla | Acción |
+|---|---|
+| Espacio | Reproducir o pausar |
+| ← → | Avanzar o retroceder el tiempo |
+| 1 a 5 | Cambiar de sección |
+| F5 | Modo presentación |
+| Esc | Salir de la presentación |
+
+## Compilar
+
+Necesitas [Rust](https://rustup.rs) 1.92 o posterior.
 
 ```bash
-# Ejecutar en modo optimizado (recomendado para 60–120 FPS)
 cargo run --release -p puentes-app
-
-# Ejecutar pruebas del motor físico y exportador
 cargo test --workspace
 ```
 
-### Compilación para Linux, macOS y Windows
+El ejecutable queda en `target/release/puentes` (`puentes.exe` en Windows). Añade `-j 2` si el equipo se calienta al compilar.
 
-- **Linux**: `cargo build --release -p puentes-app` → `target/release/puentes`
-- **macOS (Apple Silicon / Intel)**: `cargo build --release -p puentes-app` → `target/release/puentes`
-- **Windows**: `cargo build --release -p puentes-app` → `target/release/puentes.exe`
-- También se incluye [`.github/workflows/build.yml`](.github/workflows/build.yml) para compilar automáticamente binarios nativos en los 3 sistemas operativos.
+GitHub Actions compila y prueba los tres sistemas con cada cambio en `main`. Para publicar una versión, sube el número en `Cargo.toml` y envía una etiqueta igual (`v1.0.1`, por ejemplo): los paquetes aparecen solos en Releases.
+
+## Modelo
+
+- **Puente:** un grado de libertad con masa, rigidez y amortiguamiento, más la masa del amortiguador. Se integra con Runge-Kutta de cuarto orden, con paso de 5 ms durante 12 s.
+- **Sismo:** cinco pulsos de Ricker. La aceleración en roca sale de la regresión de Joyner y Boore (1981) a 40 km de la falla, válida entre magnitud 5,0 y 7,7. Por debajo de 5,0 es una extrapolación y la aplicación lo avisa.
+- **Estabilidad:** el NS-TMD es estable si α > −1/(1 + μγ²). Fuera de ese rango no se muestran ni se exportan resultados.
+- **Linealidad:** los porcentajes de reducción no dependen de la magnitud ni de la amplificación del suelo.
+
+## Estructura
+
+- `crates/puentes-core`: cálculo y exportación, sin interfaz.
+- `crates/puentes-app`: interfaz. Los colores y tamaños están en `theme.rs`, los dibujos en `canvas/` y cada sección en `views/`.
+
+La tipografía es IBM Plex Sans, incluida con su licencia SIL OFL.
+
+## Licencia
+
+[MIT](LICENSE).

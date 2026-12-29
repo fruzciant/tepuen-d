@@ -1,5 +1,5 @@
-pub mod body_waves_view;
-pub mod bridge_view;
-pub mod export_view;
-pub mod sidebar;
-pub mod soil_waves_view;
+pub mod bridge;
+pub mod compare;
+pub mod soils;
+pub mod study;
+pub mod waves;

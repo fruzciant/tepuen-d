@@ -1,9 +1,29 @@
+//! Color tokens, type scale and widget styles. Every size and color in the app comes from here.
+use iced::font::Weight;
 use iced::theme::Palette as IcedPalette;
-use iced::widget::{button, checkbox, container, scrollable, slider, text_input};
-use iced::{Background, Border, Color, Shadow, Theme, Vector};
+use iced::widget::{button, checkbox, container, pick_list, radio, scrollable, slider, text_input};
+use iced::{Background, Border, Color, Font, Shadow, Theme, border};
 use puentes_core::{SoilKind, TmdMode};
 
-/// Switchable light (technical paper/CAD) and dark (sober lab instrument) themes.
+pub const SANS: Font = Font::with_name("IBM Plex Sans");
+pub const MEDIUM: Font = Font {
+    weight: Weight::Medium,
+    ..SANS
+};
+pub const SEMIBOLD: Font = Font {
+    weight: Weight::Semibold,
+    ..SANS
+};
+
+/// The three body sizes. Only the wordmark and the main result step outside them.
+pub const SMALL: f32 = 13.0;
+pub const BODY: f32 = 15.0;
+pub const HEADING: f32 = 20.0;
+pub const WORDMARK: f32 = 24.0;
+pub const RESULT: f32 = 48.0;
+
+pub const RADIUS: f32 = 6.0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppTheme {
     Light,
@@ -18,407 +38,317 @@ impl AppTheme {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn tokens(self) -> Tokens {
         match self {
-            AppTheme::Light => "Claro",
-            AppTheme::Dark => "Oscuro",
-        }
-    }
-
-    pub fn palette(self) -> UiPalette {
-        match self {
-            AppTheme::Light => UiPalette {
-                is_dark: false,
-                bg: rgb(0xF4, 0xF6, 0xF8),
-                sidebar: rgb(0xEB, 0xEF, 0xF4),
-                surface: rgb(0xFF, 0xFF, 0xFF),
-                surface_alt: rgb(0xF8, 0xFA, 0xFC),
-                canvas_bg: rgb(0xFC, 0xFD, 0xFE),
-                border: rgb(0xD5, 0xDC, 0xE5),
-                border_strong: rgb(0x9A, 0xA8, 0xB8),
-                grid: rgb(0xE6, 0xEC, 0xF2),
-                ink: rgb(0x11, 0x18, 0x27),
-                ink_muted: rgb(0x47, 0x55, 0x69),
-                ink_dim: rgb(0x64, 0x74, 0x8B),
-                structure: rgb(0x1D, 0x4E, 0xD8),
-                seismic: rgb(0xC2, 0x41, 0x0C),
-                ok: rgb(0x04, 0x78, 0x57),
-                tmd: rgb(0xB4, 0x53, 0x09),
-                nstmd: rgb(0xB9, 0x1C, 0x1C),
-                rayleigh: rgb(0x6D, 0x28, 0xD9),
-                soil_rock: rgb(0x47, 0x55, 0x69),
-                soil_clay: rgb(0xC2, 0x41, 0x0C),
-                soil_sand: rgb(0xA1, 0x62, 0x07),
-                sky_top: rgb(0xE8, 0xF0, 0xF8),
-                sky_bottom: rgb(0xF7, 0xFA, 0xFC),
+            AppTheme::Light => Tokens {
+                bg: hex(0xE9EDF0),
+                stage: hex(0xF8FAFB),
+                line: hex(0xCDD6DC),
+                control: hex(0x748490),
+                ink: hex(0x14212B),
+                soft: hex(0x50616D),
+                accent: hex(0xBF3418),
+                on_accent: Color::WHITE,
+                tmd: hex(0x1F6FA8),
+                none: hex(0x5A6B77),
+                rock: hex(0xB4BEC5),
+                clay: hex(0xC9A893),
+                sand: hex(0xDCCB9A),
             },
-            AppTheme::Dark => UiPalette {
-                is_dark: true,
-                bg: rgb(0x0E, 0x11, 0x16),
-                sidebar: rgb(0x12, 0x16, 0x1D),
-                surface: rgb(0x16, 0x1B, 0x22),
-                surface_alt: rgb(0x1B, 0x22, 0x2C),
-                canvas_bg: rgb(0x0D, 0x11, 0x17),
-                border: rgb(0x28, 0x32, 0x40),
-                border_strong: rgb(0x47, 0x55, 0x69),
-                grid: rgb(0x1D, 0x26, 0x33),
-                ink: rgb(0xE6, 0xED, 0xF3),
-                ink_muted: rgb(0x9C, 0xA7, 0xB5),
-                ink_dim: rgb(0x73, 0x80, 0x91),
-                structure: rgb(0x58, 0xA6, 0xFF),
-                seismic: rgb(0xF0, 0x88, 0x3E),
-                ok: rgb(0x3F, 0xB9, 0x50),
-                tmd: rgb(0xD2, 0x99, 0x22),
-                nstmd: rgb(0xF8, 0x51, 0x49),
-                rayleigh: rgb(0xA3, 0x71, 0xF7),
-                soil_rock: rgb(0x94, 0xA3, 0xB8),
-                soil_clay: rgb(0xFB, 0x92, 0x3C),
-                soil_sand: rgb(0xEA, 0xB3, 0x08),
-                sky_top: rgb(0x0B, 0x10, 0x17),
-                sky_bottom: rgb(0x13, 0x1B, 0x26),
+            AppTheme::Dark => Tokens {
+                bg: hex(0x0F1A22),
+                stage: hex(0x15232D),
+                line: hex(0x2A3B47),
+                control: hex(0x6E818E),
+                ink: hex(0xE4EBEF),
+                soft: hex(0x9BACB7),
+                accent: hex(0xFF6A45),
+                on_accent: hex(0x0F1A22),
+                tmd: hex(0x5FB0E5),
+                none: hex(0x8798A3),
+                rock: hex(0x33434E),
+                clay: hex(0x4A3A33),
+                sand: hex(0x4A4431),
             },
         }
     }
 
-    pub fn to_iced_theme(self) -> Theme {
-        let p = self.palette();
+    pub fn iced(self) -> Theme {
+        let t = self.tokens();
         Theme::custom(
-            match self {
-                AppTheme::Light => "Puentes Claro",
-                AppTheme::Dark => "Puentes Oscuro",
-            }
-            .to_string(),
+            "Puentes",
             IcedPalette {
-                background: p.bg,
-                text: p.ink,
-                primary: p.structure,
-                success: p.ok,
-                warning: p.tmd,
-                danger: p.nstmd,
+                background: t.bg,
+                text: t.ink,
+                primary: t.accent,
+                success: t.tmd,
+                warning: t.accent,
+                danger: t.accent,
             },
         )
     }
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct UiPalette {
-    pub is_dark: bool,
+pub struct Tokens {
     pub bg: Color,
-    pub sidebar: Color,
-    pub surface: Color,
-    pub surface_alt: Color,
-    pub canvas_bg: Color,
-    pub border: Color,
-    pub border_strong: Color,
-    pub grid: Color,
+    pub stage: Color,
+    pub line: Color,
+    /// Outlines of interactive controls, at least 3:1 against both surfaces.
+    pub control: Color,
     pub ink: Color,
-    pub ink_muted: Color,
-    pub ink_dim: Color,
-    pub structure: Color,
-    pub seismic: Color,
-    pub ok: Color,
+    pub soft: Color,
+    pub accent: Color,
+    pub on_accent: Color,
     pub tmd: Color,
-    pub nstmd: Color,
-    pub rayleigh: Color,
-    pub soil_rock: Color,
-    pub soil_clay: Color,
-    pub soil_sand: Color,
-    pub sky_top: Color,
-    pub sky_bottom: Color,
+    pub none: Color,
+    pub rock: Color,
+    pub clay: Color,
+    pub sand: Color,
 }
 
-impl UiPalette {
-    pub fn mode_color(self, mode: TmdMode) -> Color {
+impl Tokens {
+    pub fn mode(self, mode: TmdMode) -> Color {
         match mode {
-            TmdMode::None => self.ink_muted,
+            TmdMode::None => self.none,
             TmdMode::Tmd => self.tmd,
-            TmdMode::NsTmd => self.nstmd,
+            TmdMode::NsTmd => self.accent,
         }
     }
 
-    pub fn soil_color(self, kind: SoilKind) -> Color {
+    pub fn soil(self, kind: SoilKind) -> Color {
         match kind {
-            SoilKind::Rock => self.soil_rock,
-            SoilKind::Clay => self.soil_clay,
-            SoilKind::Sand => self.soil_sand,
+            SoilKind::Rock => self.rock,
+            SoilKind::Clay => self.clay,
+            SoilKind::Sand => self.sand,
         }
     }
 }
 
-pub const fn rgb(r: u8, g: u8, b: u8) -> Color {
-    Color::from_rgb(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0)
+pub const fn hex(v: u32) -> Color {
+    Color::from_rgb8((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
-pub fn with_alpha(c: Color, a: f32) -> Color {
+pub fn alpha(c: Color, a: f32) -> Color {
     Color { a, ..c }
 }
 
-// ── Container styles ──────────────────────────────────────────────────────────
+/// Blend from `a` to `b`.
+pub fn mix(a: Color, b: Color, f: f32) -> Color {
+    let m = |x: f32, y: f32| x + (y - x) * f;
+    Color::from_rgb(m(a.r, b.r), m(a.g, b.g), m(a.b, b.b))
+}
 
-pub fn card_style(p: UiPalette) -> container::Style {
-    container::Style {
-        background: Some(Background::Color(p.surface)),
-        border: Border {
-            color: p.border,
-            width: 1.0,
-            radius: 6.0.into(),
-        },
-        text_color: Some(p.ink),
-        shadow: if p.is_dark {
-            Shadow::default()
-        } else {
-            Shadow {
-                color: Color::from_rgba(0.06, 0.09, 0.16, 0.04),
-                offset: Vector::new(0.0, 1.0),
-                blur_radius: 3.0,
+pub fn fill(color: Color) -> impl Fn(&Theme) -> container::Style {
+    move |_| container::Style::default().background(color)
+}
+
+fn flat(background: Option<Color>, text_color: Color, border: Border) -> button::Style {
+    button::Style {
+        background: background.map(Background::Color),
+        text_color,
+        border,
+        shadow: Shadow::default(),
+        snap: true,
+    }
+}
+
+pub fn nav_button(t: Tokens, active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        let bg = match (active, hovered) {
+            (true, _) => Some(t.stage),
+            (false, true) => Some(alpha(t.stage, 0.55)),
+            _ => None,
+        };
+        flat(
+            bg,
+            if active || hovered { t.ink } else { t.soft },
+            border::rounded(RADIUS),
+        )
+    }
+}
+
+pub fn segment(t: Tokens, active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        let bg = active.then_some(t.ink);
+        let text = match (active, hovered) {
+            (true, _) => t.stage,
+            (false, true) => t.ink,
+            _ => t.soft,
+        };
+        flat(bg, text, border::rounded(RADIUS - 2.0))
+    }
+}
+
+pub fn primary_button(t: Tokens) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| {
+        let (bg, text) = match status {
+            button::Status::Disabled => (t.line, t.soft),
+            button::Status::Hovered | button::Status::Pressed => {
+                (alpha(t.accent, 0.88), t.on_accent)
             }
-        },
-        snap: true,
-    }
-}
-
-pub fn subpanel_style(p: UiPalette) -> container::Style {
-    container::Style {
-        background: Some(Background::Color(p.surface_alt)),
-        border: Border {
-            color: p.border,
-            width: 1.0,
-            radius: 5.0.into(),
-        },
-        text_color: Some(p.ink),
-        shadow: Shadow::default(),
-        snap: true,
-    }
-}
-
-pub fn accent_box_style(p: UiPalette, accent: Color) -> container::Style {
-    container::Style {
-        background: Some(Background::Color(with_alpha(
-            accent,
-            if p.is_dark { 0.11 } else { 0.07 },
-        ))),
-        border: Border {
-            color: with_alpha(accent, if p.is_dark { 0.45 } else { 0.35 }),
-            width: 1.0,
-            radius: 5.0.into(),
-        },
-        text_color: Some(p.ink),
-        shadow: Shadow::default(),
-        snap: true,
-    }
-}
-
-pub fn sidebar_style(p: UiPalette) -> container::Style {
-    container::Style {
-        background: Some(Background::Color(p.sidebar)),
-        border: Border {
-            color: p.border,
-            width: 1.0,
-            radius: 0.0.into(),
-        },
-        text_color: Some(p.ink),
-        shadow: Shadow::default(),
-        snap: true,
-    }
-}
-
-pub fn topbar_style(p: UiPalette) -> container::Style {
-    container::Style {
-        background: Some(Background::Color(p.surface)),
-        border: Border {
-            color: p.border,
-            width: 1.0,
-            radius: 0.0.into(),
-        },
-        text_color: Some(p.ink),
-        shadow: Shadow::default(),
-        snap: true,
-    }
-}
-
-// ── Button styles ─────────────────────────────────────────────────────────────
-
-pub fn tab_button_style(p: UiPalette, active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |_theme, status| {
-        let hovered = matches!(status, button::Status::Hovered);
-        let bg = if active {
-            with_alpha(p.structure, if p.is_dark { 0.18 } else { 0.10 })
-        } else if hovered {
-            p.surface_alt
-        } else {
-            Color::TRANSPARENT
+            button::Status::Active => (t.accent, t.on_accent),
         };
-        let border_col = if active {
-            with_alpha(p.structure, 0.55)
-        } else if hovered {
-            p.border
-        } else {
-            Color::TRANSPARENT
+        flat(Some(bg), text, border::rounded(RADIUS))
+    }
+}
+
+pub fn quiet_button(t: Tokens) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        flat(
+            hovered.then_some(alpha(t.line, 0.6)),
+            if hovered { t.ink } else { t.soft },
+            border::rounded(RADIUS),
+        )
+    }
+}
+
+/// Secondary action with a visible outline.
+pub fn outline_button(t: Tokens) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| {
+        let (bg, text, edge) = match status {
+            button::Status::Disabled => (None, t.soft, t.line),
+            button::Status::Hovered | button::Status::Pressed => (Some(t.bg), t.ink, t.ink),
+            button::Status::Active => (None, t.ink, t.control),
         };
-        button::Style {
-            background: Some(Background::Color(bg)),
-            text_color: if active { p.structure } else { p.ink_muted },
-            border: Border {
-                color: border_col,
-                width: 1.0,
-                radius: 5.0.into(),
-            },
-            shadow: Shadow::default(),
-            snap: true,
+        flat(bg, text, border::rounded(RADIUS).color(edge).width(1))
+    }
+}
+
+pub fn check_style(t: Tokens) -> impl Fn(&Theme, checkbox::Status) -> checkbox::Style {
+    move |_, status| {
+        let (checkbox::Status::Active { is_checked }
+        | checkbox::Status::Hovered { is_checked }
+        | checkbox::Status::Disabled { is_checked }) = status;
+        checkbox::Style {
+            background: if is_checked { t.ink } else { t.stage }.into(),
+            icon_color: t.stage,
+            border: border::rounded(4)
+                .color(if is_checked { t.ink } else { t.control })
+                .width(1),
+            text_color: Some(t.ink),
         }
     }
 }
 
-pub fn pill_button_style(
-    p: UiPalette,
-    active: bool,
-    accent: Color,
-) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |_theme, status| {
-        let hovered = matches!(status, button::Status::Hovered);
-        let disabled = matches!(status, button::Status::Disabled);
-        let bg = if disabled {
-            p.surface_alt
-        } else if active {
-            with_alpha(accent, if p.is_dark { 0.20 } else { 0.11 })
-        } else if hovered {
-            p.surface_alt
-        } else {
-            p.surface
-        };
-        let border_col = if disabled {
-            p.border
-        } else if active {
-            accent
-        } else if hovered {
-            p.border_strong
-        } else {
-            p.border
-        };
-        button::Style {
-            background: Some(Background::Color(bg)),
-            text_color: if disabled {
-                p.ink_dim
-            } else if active {
-                accent
+/// Button without a surface, for disclosure rows.
+pub fn text_button(t: Tokens) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, status| {
+        let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+        flat(
+            None,
+            if hovered { t.accent } else { t.ink },
+            Border::default(),
+        )
+    }
+}
+
+pub fn slider_style(t: Tokens) -> impl Fn(&Theme, slider::Status) -> slider::Style {
+    move |_, status| slider::Style {
+        rail: slider::Rail {
+            backgrounds: (t.ink.into(), t.line.into()),
+            width: 3.0,
+            border: border::rounded(2),
+        },
+        handle: slider::Handle {
+            shape: slider::HandleShape::Circle {
+                radius: if status == slider::Status::Active {
+                    7.0
+                } else {
+                    8.0
+                },
+            },
+            background: t.stage.into(),
+            border_width: 2.0,
+            border_color: if status == slider::Status::Dragged {
+                t.accent
             } else {
-                p.ink
+                t.ink
             },
-            border: Border {
-                color: border_col,
-                width: if active { 1.5 } else { 1.0 },
-                radius: 5.0.into(),
-            },
-            shadow: Shadow::default(),
-            snap: true,
+        },
+    }
+}
+
+pub fn radio_style(t: Tokens, dot: Color) -> impl Fn(&Theme, radio::Status) -> radio::Style {
+    move |_, status| {
+        let (radio::Status::Active { is_selected } | radio::Status::Hovered { is_selected }) =
+            status;
+        radio::Style {
+            background: t.stage.into(),
+            dot_color: dot,
+            border_width: if is_selected { 2.0 } else { 1.0 },
+            border_color: if is_selected { dot } else { t.control },
+            text_color: Some(t.ink),
         }
     }
 }
 
-pub fn primary_button_style(
-    p: UiPalette,
-    accent: Color,
-) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |_theme, status| {
-        let disabled = matches!(status, button::Status::Disabled);
-        let hovered = matches!(status, button::Status::Hovered);
-        let bg = if disabled {
-            p.surface_alt
-        } else if hovered {
-            with_alpha(accent, 0.88)
-        } else {
-            accent
-        };
-        button::Style {
-            background: Some(Background::Color(bg)),
-            text_color: if disabled { p.ink_dim } else { Color::WHITE },
-            border: Border {
-                color: if disabled { p.border } else { accent },
-                width: 1.0,
-                radius: 5.0.into(),
+/// `custom` drops the fill when the current values no longer match any option.
+pub fn pick_style(
+    t: Tokens,
+    custom: bool,
+) -> impl Fn(&Theme, pick_list::Status) -> pick_list::Style {
+    move |_, status| pick_list::Style {
+        text_color: t.ink,
+        placeholder_color: t.soft,
+        handle_color: t.soft,
+        background: if custom { t.bg } else { t.stage }.into(),
+        border: Border {
+            color: if status == pick_list::Status::Active {
+                t.control
+            } else {
+                t.ink
             },
-            shadow: Shadow::default(),
-            snap: true,
-        }
+            width: 1.0,
+            radius: RADIUS.into(),
+        },
     }
 }
 
-pub fn slider_style(p: UiPalette, accent: Color) -> impl Fn(&Theme, slider::Status) -> slider::Style {
-    move |_theme, status| {
-        let active = matches!(status, slider::Status::Hovered | slider::Status::Dragged);
-        slider::Style {
-            rail: slider::Rail {
-                backgrounds: (
-                    Background::Color(accent),
-                    Background::Color(p.border),
-                ),
-                width: 3.5,
-                border: Border {
-                    radius: 2.0.into(),
-                    width: 0.0,
-                    color: Color::TRANSPARENT,
-                },
-            },
-            handle: slider::Handle {
-                shape: slider::HandleShape::Circle {
-                    radius: if active { 6.5 } else { 5.5 },
-                },
-                background: Background::Color(p.surface),
-                border_width: 2.0,
-                border_color: accent,
-            },
-        }
+pub fn menu_style(t: Tokens) -> impl Fn(&Theme) -> iced::overlay::menu::Style {
+    move |_| iced::overlay::menu::Style {
+        background: t.stage.into(),
+        border: Border {
+            color: t.control,
+            width: 1.0,
+            radius: RADIUS.into(),
+        },
+        text_color: t.ink,
+        selected_text_color: t.stage,
+        selected_background: t.ink.into(),
+        shadow: Shadow::default(),
     }
 }
 
-pub fn input_style(p: UiPalette) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
-    move |_theme, status| {
+pub fn input_style(t: Tokens) -> impl Fn(&Theme, text_input::Status) -> text_input::Style {
+    move |_, status| {
         let focused = matches!(status, text_input::Status::Focused { .. });
         text_input::Style {
-            background: Background::Color(p.surface),
+            background: t.stage.into(),
             border: Border {
-                color: if focused { p.structure } else { p.border },
+                color: if focused { t.ink } else { t.control },
                 width: 1.0,
-                radius: 5.0.into(),
+                radius: RADIUS.into(),
             },
-            icon: p.ink_muted,
-            placeholder: p.ink_dim,
-            value: p.ink,
-            selection: with_alpha(p.structure, 0.25),
+            icon: t.soft,
+            placeholder: t.soft,
+            value: t.ink,
+            selection: alpha(t.accent, 0.3),
         }
     }
 }
 
-pub fn checkbox_style(
-    p: UiPalette,
-    accent: Color,
-) -> impl Fn(&Theme, checkbox::Status) -> checkbox::Style {
-    move |_theme, status| {
-        let checked = matches!(
-            status,
-            checkbox::Status::Active { is_checked: true }
-                | checkbox::Status::Hovered { is_checked: true }
-        );
-        checkbox::Style {
-            background: Background::Color(if checked { accent } else { p.surface }),
-            icon_color: Color::WHITE,
-            border: Border {
-                radius: 3.0.into(),
-                width: 1.0,
-                color: if checked { accent } else { p.border_strong },
-            },
-            text_color: Some(p.ink),
-        }
-    }
-}
-
-pub fn subtle_scroll_style(
-    p: UiPalette,
-) -> impl Fn(&Theme, scrollable::Status) -> scrollable::Style {
+pub fn scroll_style(t: Tokens) -> impl Fn(&Theme, scrollable::Status) -> scrollable::Style {
     move |theme, status| {
         let mut s = scrollable::default(theme, status);
-        s.vertical_rail.scroller.background = Background::Color(p.border_strong);
-        s.vertical_rail.background = Some(Background::Color(Color::TRANSPARENT));
+        for rail in [&mut s.vertical_rail, &mut s.horizontal_rail] {
+            rail.background = None;
+            rail.scroller.background = alpha(t.control, 0.6).into();
+        }
+        s.gap = None;
         s
     }
 }

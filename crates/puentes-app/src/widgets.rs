@@ -1,53 +1,83 @@
-use iced::widget::{button, column, container, row, rule, slider, space, text};
-use iced::{Alignment, Color, Element, Fill, Font, Length, Padding};
-
-use crate::theme::{
-    UiPalette, accent_box_style, card_style, pill_button_style, slider_style, with_alpha,
+//! Small building blocks shared by the shell and the views.
+use iced::widget::canvas::{self as cv, Geometry, Path};
+use iced::widget::{Column, button, canvas, column, container, row, rule, slider, space, text};
+use iced::{
+    Bottom, Center, Color, Element, Fill, Length, Point, Rectangle, Renderer, Size, Theme, mouse,
 };
 
-pub const MONO: Font = Font::MONOSPACE;
+use crate::Message;
+use crate::canvas::draw::{self, line};
+use crate::theme::{self, BODY, HEADING, MEDIUM, RESULT, SMALL, Tokens};
 
-pub const ZOOM_STEPS: [f64; 9] = [0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0];
-
-pub fn card<'a, M: 'a>(p: UiPalette, content: impl Into<Element<'a, M>>) -> Element<'a, M> {
-    container(content)
-        .padding(14)
-        .width(Fill)
-        .style(move |_| card_style(p))
-        .into()
-}
-
-pub fn section_heading<'a, M: 'a>(p: UiPalette, title: &'a str) -> Element<'a, M> {
-    text(title)
-        .size(11)
-        .font(MONO)
-        .color(p.ink_muted)
-        .into()
-}
-
-pub fn panel_title<'a, M: 'a>(
-    p: UiPalette,
-    title: &'a str,
-    subtitle: Option<String>,
-) -> Element<'a, M> {
-    let mut col = column![text(title).size(14).color(p.ink)].spacing(2);
-    if let Some(sub) = subtitle {
-        col = col.push(text(sub).size(11).color(p.ink_muted));
+/// Number with a decimal comma and a true minus sign.
+pub fn num(v: f64, decimals: usize) -> String {
+    let s = format!("{v:.decimals$}").replace('.', ",");
+    match s.strip_prefix('-') {
+        Some(rest) if rest.chars().any(|c| c.is_ascii_digit() && c != '0') => format!("−{rest}"),
+        Some(rest) => rest.to_string(),
+        None => s,
     }
-    col.into()
 }
 
-pub fn badge<'a, M: 'a>(p: UiPalette, label: impl Into<String>, accent: Color) -> Element<'a, M> {
-    container(text(label.into()).size(11).font(MONO).color(accent))
-        .padding(Padding::from([3, 8]))
-        .style(move |_| accent_box_style(p, accent))
-        .into()
+/// Factor and name of the unit that suits a length, to keep a whole series in one unit.
+pub fn length_unit(m: f64) -> (f64, &'static str) {
+    match m.abs() {
+        a if a >= 1.0 => (1.0, "m"),
+        a if a >= 0.1 => (1e2, "cm"),
+        a if a >= 1e-4 || a == 0.0 => (1e3, "mm"),
+        a if a >= 1e-6 => (1e6, "µm"),
+        _ => (1e9, "nm"),
+    }
 }
 
-pub fn divider<'a, M: 'a>(p: UiPalette) -> Element<'a, M> {
+/// Displacement in the unit that reads best at its size.
+pub fn length(m: f64) -> String {
+    let (factor, unit) = length_unit(m);
+    let decimals = match unit {
+        "m" => 2,
+        "mm" if m.abs() < 0.01 => 2,
+        "nm" => 0,
+        _ => 1,
+    };
+    format!("{} {unit}", num(m * factor, decimals))
+}
+
+/// Distance on the scale of the ground, from meters to thousands of kilometers.
+pub fn distance(m: f64) -> String {
+    match m {
+        m if m >= 1e4 => format!("{} km", num(m / 1e3, 1)),
+        m if m >= 1e3 => format!("{} km", num(m / 1e3, 2)),
+        m if m >= 100.0 => format!("{} m", num(m, 0)),
+        m => format!("{} m", num(m, 1)),
+    }
+}
+
+/// Scientific notation, for energies that span many orders of magnitude.
+pub fn sci(v: f64) -> String {
+    if v == 0.0 {
+        return "0".to_string();
+    }
+    let mut e = v.abs().log10().floor() as i32;
+    let mut m = num(v / 10f64.powi(e), 1);
+    if m.ends_with("10,0") {
+        e += 1;
+        m = num(v / 10f64.powi(e), 1);
+    }
+    let exponent: String = e
+        .to_string()
+        .chars()
+        .map(|c| match c {
+            '-' => '⁻',
+            c => ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][c as usize - '0' as usize],
+        })
+        .collect();
+    format!("{m} × 10{exponent}")
+}
+
+pub fn divider<'a>(t: Tokens) -> Element<'a, Message> {
     rule::horizontal(1)
         .style(move |_| rule::Style {
-            color: p.border,
+            color: t.line,
             radius: 0.0.into(),
             fill_mode: rule::FillMode::Full,
             snap: true,
@@ -55,141 +85,153 @@ pub fn divider<'a, M: 'a>(p: UiPalette) -> Element<'a, M> {
         .into()
 }
 
-/// Engineering parameter slider with symbol, label, tabular monospace readout, and bounds.
-#[allow(clippy::too_many_arguments)]
-pub fn param_slider<'a, M: 'a + Clone>(
-    p: UiPalette,
-    sym: &'a str,
-    label: &'a str,
-    value: f64,
-    min: f64,
-    max: f64,
-    step: f64,
-    display_val: String,
-    unit: &'a str,
-    accent: Color,
-    on_change: impl Fn(f64) -> M + 'a,
-) -> Element<'a, M> {
-    let readout = if unit.is_empty() {
-        display_val
-    } else {
-        format!("{display_val} {unit}")
-    };
-
-    let header = row![
-        text(sym).size(12).font(MONO).color(accent),
-        text(label).size(12).color(p.ink),
-        space::horizontal(),
-        container(text(readout).size(11).font(MONO).color(accent))
-            .padding(Padding::from([2, 6]))
-            .style(move |_| container::Style {
-                background: Some(iced::Background::Color(with_alpha(
-                    accent,
-                    if p.is_dark { 0.14 } else { 0.09 },
-                ))),
-                border: iced::Border {
-                    color: with_alpha(accent, 0.3),
-                    width: 1.0,
-                    radius: 4.0.into(),
-                },
-                ..Default::default()
-            }),
-    ]
-    .spacing(5)
-    .align_y(Alignment::Center);
-
-    let sl = slider(min..=max, value, on_change)
-        .step(step)
-        .width(Fill)
-        .style(slider_style(p, accent));
-
-    column![header, sl].spacing(4).into()
+pub fn group<'a>(title: &'a str, items: Vec<Element<'a, Message>>) -> Column<'a, Message> {
+    column![text(title).size(BODY).font(theme::SEMIBOLD)]
+        .extend(items)
+        .spacing(14)
 }
 
-pub fn metric_row<'a, M: 'a>(
-    p: UiPalette,
-    sym: &'a str,
-    label: &'a str,
-    value: String,
-    unit: &'a str,
-    accent: Color,
-) -> Element<'a, M> {
-    row![
-        text(sym).size(11).font(MONO).color(accent).width(Length::Fixed(28.0)),
-        text(label).size(11).color(p.ink_muted),
-        space::horizontal(),
-        text(value).size(12).font(MONO).color(p.ink),
-        text(unit).size(10).font(MONO).color(p.ink_dim),
+pub struct Param<'a> {
+    pub label: &'a str,
+    pub value: f64,
+    pub range: (f64, f64),
+    pub step: f64,
+    pub shown: String,
+}
+
+pub fn param<'a>(
+    t: Tokens,
+    p: Param<'a>,
+    on_change: impl Fn(f64) -> Message + 'a,
+) -> Element<'a, Message> {
+    column![
+        row![
+            text(p.label).size(SMALL).color(t.soft),
+            space::horizontal(),
+            text(p.shown).size(SMALL).font(MEDIUM),
+        ],
+        slider(p.range.0..=p.range.1, p.value, on_change)
+            .step(p.step)
+            .style(theme::slider_style(t)),
     ]
     .spacing(4)
-    .align_y(Alignment::Center)
     .into()
 }
 
-pub fn stat_tile<'a, M: 'a>(
-    p: UiPalette,
-    label: &'a str,
-    value: String,
-    unit: impl Into<String>,
-    accent: Color,
-) -> Element<'a, M> {
-    let unit_s = unit.into();
+/// Connected toggle for a small set of exclusive options.
+pub fn segmented<'a, T: Copy + PartialEq>(
+    t: Tokens,
+    options: &[(T, &'a str)],
+    selected: T,
+    width: Length,
+    on_select: impl Fn(T) -> Message,
+) -> Element<'a, Message> {
+    let items = options.iter().map(|&(value, label)| {
+        let active = value == selected;
+        button(
+            text(label)
+                .size(SMALL)
+                .font(if active { MEDIUM } else { theme::SANS })
+                .align_x(Center)
+                .width(if width == Fill { Fill } else { Length::Shrink }),
+        )
+        .padding([5, 10])
+        .width(if width == Fill { Fill } else { Length::Shrink })
+        .style(theme::segment(t, active))
+        .on_press(on_select(value))
+        .into()
+    });
+    container(row(items).spacing(2))
+        .padding(2)
+        .width(width)
+        .style(move |_| {
+            container::Style::default().border(iced::Border {
+                color: t.control,
+                width: 1.0,
+                radius: theme::RADIUS.into(),
+            })
+        })
+        .into()
+}
+
+/// The answer of a section, before any chart: a large figure, what it means and the detail.
+pub fn headline<'a>(
+    t: Tokens,
+    figure: String,
+    color: Color,
+    claim: &'a str,
+    detail: String,
+    warning: bool,
+) -> Element<'a, Message> {
     container(
         column![
-            text(label).size(10).color(p.ink_muted),
             row![
-                text(value).size(15).font(MONO).color(accent),
-                text(unit_s).size(10).font(MONO).color(p.ink_dim),
+                warning.then(|| canvas(Warning(t.accent)).width(46).height(44)),
+                text(figure)
+                    .size(RESULT)
+                    .font(theme::SEMIBOLD)
+                    .color(color)
+                    .line_height(1.0),
+                text(claim).size(HEADING).font(MEDIUM),
             ]
-            .spacing(4)
-            .align_y(Alignment::End),
+            .spacing(12)
+            .align_y(Bottom),
+            text(detail).size(BODY).color(t.soft),
         ]
-        .spacing(3),
+        .spacing(8),
     )
-    .padding(Padding::from([8, 10]))
+    .padding(iced::Padding {
+        top: 20.0,
+        right: 24.0,
+        bottom: 12.0,
+        left: 24.0,
+    })
     .width(Fill)
-    .style(move |_| crate::theme::subpanel_style(p))
     .into()
 }
 
-pub fn zoom_bar<'a, M: 'a + Clone>(
-    p: UiPalette,
-    label: &'a str,
-    current: f64,
-    accent: Color,
-    on_select: impl Fn(f64) -> M + 'a,
-) -> Element<'a, M> {
-    let mut r = row![text(label).size(10).font(MONO).color(p.ink_muted)]
-        .spacing(4)
-        .align_y(Alignment::Center);
-
-    for z in ZOOM_STEPS {
-        let txt = if z < 1.0 {
-            format!("1/{}×", (1.0 / z).round() as i32)
-        } else if (z - 1.0).abs() < 1e-6 {
-            "1×".to_string()
-        } else {
-            format!("{}×", z as i32)
-        };
-        let active = (current - z).abs() < 1e-6;
-        r = r.push(
-            button(text(txt).size(10).font(MONO))
-                .padding(Padding::from([3, 7]))
-                .style(pill_button_style(p, active, accent))
-                .on_press(on_select(z)),
-        );
-    }
-
-    r.into()
+/// Label on the left and its value on the right.
+pub fn fact<'a>(t: Tokens, label: &'a str, value: String) -> Element<'a, Message> {
+    row![
+        text(label).size(SMALL).color(t.soft),
+        space::horizontal(),
+        text(value).size(SMALL).font(MEDIUM),
+    ]
+    .into()
 }
 
-pub fn fmt_disp(v: f64) -> String {
-    let a = v.abs();
-    if a >= 0.01 {
-        format!("{:.2} cm", a * 100.0)
-    } else if a >= 1e-5 {
-        format!("{:.3} mm", a * 1000.0)
-    } else {
-        format!("{a:.2e} m")
+/// Warning triangle, so an error never relies on color alone.
+struct Warning(Color);
+
+impl<M> cv::Program<M> for Warning {
+    type State = ();
+
+    fn draw(
+        &self,
+        _: &(),
+        renderer: &Renderer,
+        _: &Theme,
+        bounds: Rectangle,
+        _: mouse::Cursor,
+    ) -> Vec<Geometry> {
+        let mut frame = cv::Frame::new(renderer, bounds.size());
+        let Size {
+            width: w,
+            height: h,
+        } = bounds.size();
+        let triangle = [
+            Point::new(w / 2.0, 4.0),
+            Point::new(w - 3.0, h - 4.0),
+            Point::new(3.0, h - 4.0),
+        ];
+        frame.stroke(&draw::polygon(&triangle), line(self.0, 3.5));
+        draw::segment(
+            &mut frame,
+            Point::new(w / 2.0, h * 0.4),
+            Point::new(w / 2.0, h * 0.63),
+            line(self.0, 3.5),
+        );
+        frame.fill(&Path::circle(Point::new(w / 2.0, h * 0.77), 2.3), self.0);
+        vec![frame.into_geometry()]
     }
 }

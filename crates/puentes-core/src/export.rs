@@ -11,7 +11,7 @@ use crate::rk4::{BatchComparison, StructureParams, TmdMode};
 use crate::soil::SoilKind;
 use crate::waves::BodyWaveParams;
 
-/// All 33 exportable variables across the 6 original domain groups.
+/// All 36 exportable variables across the 6 original domain groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum VarKey {
     // Entrada sísmica
@@ -81,11 +81,11 @@ impl VarGroup {
     pub fn title(self) -> &'static str {
         match self {
             VarGroup::SeismicInput => "Entrada sísmica",
-            VarGroup::SoilAndWave => "Tipo de suelo y onda",
-            VarGroup::Structure => "Estructura (SDOF)",
-            VarGroup::ControlSystem => "Sistema de control",
-            VarGroup::SeismographOutputs => "Salidas — Sismógrafo en vivo",
-            VarGroup::BatchReductionOutputs => "Salidas — Reducción comparativa",
+            VarGroup::SoilAndWave => "Suelo y onda",
+            VarGroup::Structure => "Puente",
+            VarGroup::ControlSystem => "Amortiguador",
+            VarGroup::SeismographOutputs => "Picos del sismo",
+            VarGroup::BatchReductionOutputs => "Reducción frente a sin control",
         }
     }
 
@@ -110,54 +110,63 @@ impl VarGroup {
 impl VarKey {
     pub fn label(self) -> &'static str {
         match self {
-            VarKey::Mw => "Magnitud Mw",
-            VarKey::F0 => "Frecuencia f₀",
-            VarKey::Rho => "Densidad ρ",
-            VarKey::GGpa => "Rigidez G",
-            VarKey::ARef => "Amplitud Brune A_ref",
-            VarKey::SoilName => "Nombre del suelo",
-            VarKey::AmpFactor => "Factor amplificación",
-            VarKey::WaveV => "Vel. propagación v",
-            VarKey::WaveT => "Período onda T",
-            VarKey::WaveLambda => "Long. de onda λ",
-            VarKey::Ms => "Masa ms",
-            VarKey::KsMn => "Rigidez ks",
-            VarKey::XiSPct => "Amort. ξs",
-            VarKey::OmegaS => "Frec. natural ωs",
-            VarKey::Cs => "Coef. amort. cs",
-            VarKey::TmdMode => "Modo de control",
-            VarKey::MuPct => "Relación masa μ",
-            VarKey::Gamma => "Relación frec. γ",
-            VarKey::XiDPct => "Amort. TMD ξd",
-            VarKey::Alpha => "Rigidez neg. α",
-            VarKey::OmegaD => "Frec. TMD ωd",
-            VarKey::Md => "Masa TMD md",
-            VarKey::KdKn => "Rigidez kd",
-            VarKey::KnKn => "Rigidez neg. kn",
-            VarKey::Cd => "Coef. amort. cd",
-            VarKey::StabLimit => "Límite estab. α_lím",
-            VarKey::StabMargin => "Margen estab.",
-            VarKey::MaxG => "Pico ẍg (acel. suelo)",
-            VarKey::MaxXs => "Pico xs (desp. puente)",
-            VarKey::MaxXd => "Pico xd (desp. TMD)",
-            VarKey::RdX => "Reducción desp. Δxs",
-            VarKey::RdA => "Reducción acel. Δas",
-            VarKey::MaxXsNone => "max|xs| Sin TMD",
-            VarKey::MaxXsAct => "max|xs| modo activo",
-            VarKey::MaxAsNone => "max|as| Sin TMD",
-            VarKey::MaxAsAct => "max|as| modo activo",
+            VarKey::Mw => "Magnitud",
+            VarKey::F0 => "Frecuencia",
+            VarKey::Rho => "Densidad",
+            VarKey::GGpa => "Rigidez del medio",
+            VarKey::ARef => "Amplitud de referencia",
+            VarKey::SoilName => "Suelo",
+            VarKey::AmpFactor => "Amplificación",
+            VarKey::WaveV => "Velocidad de onda",
+            VarKey::WaveT => "Período",
+            VarKey::WaveLambda => "Longitud de onda",
+            VarKey::Ms => "Masa del puente",
+            VarKey::KsMn => "Rigidez del puente",
+            VarKey::XiSPct => "Amortiguamiento propio",
+            VarKey::OmegaS => "Frecuencia natural",
+            VarKey::Cs => "Coeficiente propio",
+            VarKey::TmdMode => "Control",
+            VarKey::MuPct => "Relación de masas",
+            VarKey::Gamma => "Sintonía",
+            VarKey::XiDPct => "Amortiguamiento del TMD",
+            VarKey::Alpha => "Rigidez negativa α",
+            VarKey::OmegaD => "Frecuencia del TMD",
+            VarKey::Md => "Masa del TMD",
+            VarKey::KdKn => "Rigidez del TMD",
+            VarKey::KnKn => "Rigidez negativa",
+            VarKey::Cd => "Coeficiente del TMD",
+            VarKey::StabLimit => "Límite de estabilidad",
+            VarKey::StabMargin => "Margen de estabilidad",
+            VarKey::MaxG => "Aceleración del suelo",
+            VarKey::MaxXs => "Desplazamiento del puente",
+            VarKey::MaxXd => "Desplazamiento de la masa",
+            VarKey::RdX => "Reducción de movimiento",
+            VarKey::RdA => "Reducción de aceleración",
+            VarKey::MaxXsNone => "Desplazamiento sin control",
+            VarKey::MaxXsAct => "Desplazamiento con control",
+            VarKey::MaxAsNone => "Aceleración sin control",
+            VarKey::MaxAsAct => "Aceleración con control",
         }
     }
 
     pub fn unit(self) -> &'static str {
         match self {
-            VarKey::Mw | VarKey::SoilName | VarKey::TmdMode | VarKey::Gamma | VarKey::StabLimit
-            | VarKey::StabMargin => "—",
+            VarKey::Mw
+            | VarKey::SoilName
+            | VarKey::TmdMode
+            | VarKey::Gamma
+            | VarKey::StabLimit
+            | VarKey::StabMargin
+            | VarKey::Alpha => "",
             VarKey::F0 => "Hz",
             VarKey::Rho => "kg/m³",
             VarKey::GGpa => "GPa",
-            VarKey::ARef | VarKey::WaveLambda | VarKey::MaxXs | VarKey::MaxXd
-            | VarKey::MaxXsNone | VarKey::MaxXsAct => "m",
+            VarKey::ARef
+            | VarKey::WaveLambda
+            | VarKey::MaxXs
+            | VarKey::MaxXd
+            | VarKey::MaxXsNone
+            | VarKey::MaxXsAct => "m",
             VarKey::AmpFactor => "×",
             VarKey::WaveV => "m/s",
             VarKey::WaveT => "s",
@@ -166,14 +175,16 @@ impl VarKey {
             VarKey::XiSPct | VarKey::MuPct | VarKey::XiDPct | VarKey::RdX | VarKey::RdA => "%",
             VarKey::OmegaS | VarKey::OmegaD => "rad/s",
             VarKey::Cs | VarKey::Cd => "N·s/m",
-            VarKey::Alpha => "—",
             VarKey::KdKn | VarKey::KnKn => "kN/m",
             VarKey::MaxG | VarKey::MaxAsNone | VarKey::MaxAsAct => "m/s²",
         }
     }
 
     pub fn column_header(self) -> String {
-        format!("{} [{}]", self.label(), self.unit())
+        match self.unit() {
+            "" => self.label().to_string(),
+            unit => format!("{} [{unit}]", self.label()),
+        }
     }
 }
 
@@ -184,17 +195,27 @@ pub enum CellValue {
     Text(String),
 }
 
-impl CellValue {
-    pub fn display_compact(&self) -> String {
-        match self {
-            CellValue::Number(v) => {
-                if v.abs() >= 1e-3 && v.abs() < 1e5 || *v == 0.0 {
-                    format!("{v:.4}")
-                } else {
-                    format!("{v:.3e}")
-                }
-            }
-            CellValue::Text(s) => s.clone(),
+/// Peak results of the full simulation, independent of the playback position.
+#[derive(Debug, Clone, Copy)]
+pub struct Peaks {
+    pub ground: f64,
+    pub xs_none: f64,
+    pub as_none: f64,
+    /// `(xs, xd, as)` of the selected mode, or `None` if it is unstable.
+    pub active: Option<(f64, f64, f64)>,
+    pub reductions: Option<(f64, f64)>,
+}
+
+impl Peaks {
+    pub fn from_batch(batch: &BatchComparison, mode: TmdMode) -> Self {
+        Self {
+            ground: batch.max_ground,
+            xs_none: batch.none.max_xs,
+            as_none: batch.none.max_as,
+            active: batch
+                .trajectory(mode)
+                .map(|t| (t.max_xs, t.max_xd, t.max_as)),
+            reductions: batch.reductions(mode),
         }
     }
 }
@@ -212,15 +233,7 @@ pub struct ExportSnapshot {
     pub body: BodyWaveParams,
     pub structure: StructureParams,
     pub mode: TmdMode,
-    pub max_g: f64,
-    pub max_xs: f64,
-    pub max_xd: f64,
-    pub rd_x: Option<f64>,
-    pub rd_a: Option<f64>,
-    pub max_xs_none: f64,
-    pub max_xs_act: f64,
-    pub max_as_none: f64,
-    pub max_as_act: f64,
+    pub peaks: Peaks,
 }
 
 impl ExportSnapshot {
@@ -255,21 +268,33 @@ impl ExportSnapshot {
             VarKey::Cd => CellValue::Number(s.cd()),
             VarKey::StabLimit => CellValue::Number(stab.limit),
             VarKey::StabMargin => CellValue::Number(stab.margin),
-            VarKey::MaxG => CellValue::Number(self.max_g),
-            VarKey::MaxXs => CellValue::Number(self.max_xs),
-            VarKey::MaxXd => CellValue::Number(self.max_xd),
-            VarKey::RdX => match self.rd_x {
-                Some(v) => CellValue::Number(v),
-                None => CellValue::Text("N/A (Sin control)".to_string()),
-            },
-            VarKey::RdA => match self.rd_a {
-                Some(v) => CellValue::Number(v),
-                None => CellValue::Text("N/A (Sin control)".to_string()),
-            },
-            VarKey::MaxXsNone => CellValue::Number(self.max_xs_none),
-            VarKey::MaxXsAct => CellValue::Number(self.max_xs_act),
-            VarKey::MaxAsNone => CellValue::Number(self.max_as_none),
-            VarKey::MaxAsAct => CellValue::Number(self.max_as_act),
+            VarKey::MaxG => CellValue::Number(self.peaks.ground),
+            VarKey::MaxXs | VarKey::MaxXsAct => self.active_peak(|p| p.0),
+            // Without a damper there is no secondary mass to report.
+            VarKey::MaxXd if self.mode == TmdMode::None => CellValue::Text("No aplica".into()),
+            VarKey::MaxXd => self.active_peak(|p| p.1),
+            VarKey::RdX => self.reduction(|r| r.0),
+            VarKey::RdA => self.reduction(|r| r.1),
+            VarKey::MaxXsNone => CellValue::Number(self.peaks.xs_none),
+            VarKey::MaxAsNone => CellValue::Number(self.peaks.as_none),
+            VarKey::MaxAsAct => self.active_peak(|p| p.2),
+        }
+    }
+}
+
+impl ExportSnapshot {
+    fn active_peak(&self, pick: impl Fn((f64, f64, f64)) -> f64) -> CellValue {
+        match self.peaks.active {
+            Some(p) => CellValue::Number(pick(p)),
+            None => CellValue::Text("Inestable".into()),
+        }
+    }
+
+    fn reduction(&self, pick: impl Fn((f64, f64)) -> f64) -> CellValue {
+        match self.peaks.reductions {
+            Some(r) => CellValue::Number(pick(r)),
+            None if self.mode == TmdMode::None => CellValue::Text("No aplica".into()),
+            None => CellValue::Text("Inestable".into()),
         }
     }
 }
@@ -284,8 +309,8 @@ impl Default for VarSelection {
     fn default() -> Self {
         use VarKey::*;
         let defaults = [
-            Mw, F0, ARef, SoilName, AmpFactor, Ms, KsMn, XiSPct, OmegaS, Cs, TmdMode, MuPct,
-            Gamma, XiDPct, Alpha, MaxG, MaxXs, MaxXd, RdX, RdA,
+            Mw, F0, ARef, SoilName, AmpFactor, Ms, KsMn, XiSPct, OmegaS, Cs, TmdMode, MuPct, Gamma,
+            XiDPct, Alpha, MaxG, MaxXs, MaxXd, RdX, RdA,
         ];
         Self {
             selected: defaults.into_iter().collect(),
@@ -331,90 +356,49 @@ impl VarSelection {
     }
 }
 
+/// A recorded configuration. It keeps every variable, so the selection can change afterwards.
 #[derive(Debug, Clone)]
 pub struct TrialRecord {
     pub label: String,
     pub timestamp: String,
-    pub columns: Vec<(VarKey, CellValue)>,
+    pub snapshot: ExportSnapshot,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct StudyRecorder {
     pub study_name: String,
-    pub active: bool,
     pub selection: VarSelection,
     pub trials: Vec<TrialRecord>,
 }
 
-impl Default for StudyRecorder {
-    fn default() -> Self {
-        Self {
-            study_name: String::new(),
-            active: false,
-            selection: VarSelection::default(),
-            trials: Vec::new(),
-        }
-    }
-}
-
 impl StudyRecorder {
-    pub fn start_study(&mut self, name: String) -> bool {
-        let trimmed = name.trim();
-        if trimmed.is_empty() {
-            return false;
-        }
-        self.study_name = trimmed.to_string();
-        self.active = true;
-        true
+    pub fn next_label(&self) -> String {
+        let n = (self.trials.len() + 1..)
+            .find(|n| {
+                let label = format!("Prueba {n}");
+                self.trials.iter().all(|t| t.label != label)
+            })
+            .unwrap_or_default();
+        format!("Prueba {n}")
     }
 
-    pub fn close_study(&mut self) {
-        self.active = false;
-        self.study_name.clear();
-        self.trials.clear();
-    }
-
-    pub fn record_trial(&mut self, custom_label: &str, snapshot: &ExportSnapshot) -> bool {
-        if !self.active || self.selection.count() == 0 {
-            return false;
-        }
-        let label = if custom_label.trim().is_empty() {
-            format!("Prueba {}", self.trials.len() + 1)
-        } else {
-            custom_label.trim().to_string()
+    pub fn record_trial(&mut self, custom_label: &str, snapshot: ExportSnapshot) {
+        let label = match custom_label.trim() {
+            "" => self.next_label(),
+            custom => custom.to_string(),
         };
-        let timestamp = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
-        let columns = self
-            .selection
-            .ordered_keys()
-            .into_iter()
-            .map(|k| (k, snapshot.value_of(k)))
-            .collect();
         self.trials.push(TrialRecord {
             label,
-            timestamp,
-            columns,
+            timestamp: Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+            snapshot,
         });
-        true
-    }
-
-    pub fn remove_trial(&mut self, index: usize) {
-        if index < self.trials.len() {
-            self.trials.remove(index);
-        }
     }
 
     pub fn suggested_filename(&self, ext: &str) -> String {
         let slug: String = self
             .study_name
             .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() {
-                    c
-                } else {
-                    '_'
-                }
-            })
+            .map(|c| if c.is_alphanumeric() { c } else { '_' })
             .collect();
         let base = if slug.trim_matches('_').is_empty() {
             "estudio_sismico".to_string()
@@ -426,8 +410,8 @@ impl StudyRecorder {
 
     /// Exports the study into a clean 3-sheet Excel `.xlsx` workbook:
     /// - `Estudio`: metadata
-    /// - `Datos`: recorded trials with styled header and auto-fit columns
-    /// - `Series_Batch`: full 3-mode RK4 time-series comparison (optional)
+    /// - `Datos`: the selected variables of every trial
+    /// - `Serie actual`: time series of the configuration open when exporting (optional)
     pub fn export_xlsx(
         &self,
         path: &Path,
@@ -460,7 +444,11 @@ impl StudyRecorder {
                 ("Total de pruebas", self.trials.len().to_string()),
                 (
                     "Simulador",
-                    "Puentes · Simulador Sísmico Nativo (Rust)".to_string(),
+                    concat!("Puentes ", env!("CARGO_PKG_VERSION")).to_string(),
+                ),
+                (
+                    "Hoja «Serie actual»",
+                    "Configuración abierta al exportar, no una prueba registrada".to_string(),
                 ),
             ];
             for (i, (k, v)) in meta.iter().enumerate() {
@@ -477,30 +465,18 @@ impl StudyRecorder {
             let ws = workbook.add_worksheet();
             ws.set_name("Datos")?;
 
-            // Collect union of all columns present across trials in canonical order.
-            let mut present_keys = Vec::new();
-            for g in VarGroup::ALL {
-                for &k in g.vars() {
-                    if self
-                        .trials
-                        .iter()
-                        .any(|t| t.columns.iter().any(|(ck, _)| *ck == k))
-                    {
-                        present_keys.push(k);
-                    }
-                }
-            }
+            let keys = self.selection.ordered_keys();
 
             ws.write_string_with_format(0, 0, "Prueba", &header_fmt)?;
-            ws.write_string_with_format(0, 1, "Timestamp", &header_fmt)?;
+            ws.write_string_with_format(0, 1, "Fecha", &header_fmt)?;
             ws.set_column_width(0, 20.0)?;
             ws.set_column_width(1, 21.0)?;
 
-            for (idx, key) in present_keys.iter().enumerate() {
+            for (idx, key) in keys.iter().enumerate() {
                 let col = (idx + 2) as u16;
                 let hdr = key.column_header();
                 ws.write_string_with_format(0, col, &hdr, &header_fmt)?;
-                ws.set_column_width(col, (hdr.len() as f64 + 4.0).max(16.0))?;
+                ws.set_column_width(col, (hdr.chars().count() as f64 + 4.0).max(16.0))?;
             }
 
             for (r_idx, trial) in self.trials.iter().enumerate() {
@@ -508,28 +484,20 @@ impl StudyRecorder {
                 ws.write_string(row, 0, &trial.label)?;
                 ws.write_string(row, 1, &trial.timestamp)?;
 
-                for (c_idx, key) in present_keys.iter().enumerate() {
+                for (c_idx, key) in keys.iter().enumerate() {
                     let col = (c_idx + 2) as u16;
-                    if let Some((_, val)) = trial.columns.iter().find(|(ck, _)| ck == key) {
-                        match val {
-                            CellValue::Number(n) => {
-                                ws.write_number(row, col, *n)?;
-                            }
-                            CellValue::Text(s) => {
-                                ws.write_string(row, col, s)?;
-                            }
-                        }
-                    } else {
-                        ws.write_string(row, col, "—")?;
-                    }
+                    match trial.snapshot.value_of(*key) {
+                        CellValue::Number(n) => ws.write_number(row, col, n)?,
+                        CellValue::Text(s) => ws.write_string(row, col, s)?,
+                    };
                 }
             }
         }
 
-        // Sheet 3: Series_Batch (optional full 3-way RK4 comparison)
+        // Sheet 3: series of the open configuration
         if let Some(b) = batch {
             let ws = workbook.add_worksheet();
-            ws.set_name("Series_Batch")?;
+            ws.set_name("Serie actual")?;
             let headers = [
                 "t [s]",
                 "a_g [m/s²]",
@@ -544,16 +512,19 @@ impl StudyRecorder {
                 ws.set_column_width(c as u16, 18.0)?;
             }
             // Subsample every 2nd point (10 ms) to keep workbook snappy and compact (~1200 rows).
-            let mut row = 1u32;
-            for i in (0..b.accel.len()).step_by(2) {
+            for (row, i) in (1u32..).zip((0..b.accel.len()).step_by(2)) {
                 ws.write_number(row, 0, b.none.t[i])?;
                 ws.write_number(row, 1, b.accel[i])?;
                 ws.write_number(row, 2, b.none.xs[i])?;
                 ws.write_number(row, 3, b.tmd.xs[i])?;
-                ws.write_number(row, 4, b.nstmd.xs[i])?;
                 ws.write_number(row, 5, b.tmd.xd[i])?;
-                ws.write_number(row, 6, b.nstmd.xd[i])?;
-                row += 1;
+                if let Some(ns) = &b.nstmd {
+                    ws.write_number(row, 4, ns.xs[i])?;
+                    ws.write_number(row, 6, ns.xd[i])?;
+                } else {
+                    ws.write_string(row, 4, "Inestable")?;
+                    ws.write_string(row, 6, "Inestable")?;
+                }
             }
         }
 
@@ -566,38 +537,20 @@ impl StudyRecorder {
         if self.trials.is_empty() {
             return Err(ExportError::NoTrials);
         }
-        let mut present_keys = Vec::new();
-        for g in VarGroup::ALL {
-            for &k in g.vars() {
-                if self
-                    .trials
-                    .iter()
-                    .any(|t| t.columns.iter().any(|(ck, _)| *ck == k))
-                {
-                    present_keys.push(k);
-                }
-            }
-        }
-
+        let keys = self.selection.ordered_keys();
         let mut file = File::create(path)?;
-        let mut header = vec!["Prueba".to_string(), "Timestamp".to_string()];
-        header.extend(present_keys.iter().map(|k| k.column_header()));
+        // The byte order mark is what makes Excel read the accents correctly.
+        write!(file, "\u{feff}")?;
+        let mut header = vec!["Prueba".to_string(), "Fecha".to_string()];
+        header.extend(keys.iter().map(|k| k.column_header()));
         writeln!(file, "{}", csv_row(&header))?;
 
         for trial in &self.trials {
             let mut row = vec![trial.label.clone(), trial.timestamp.clone()];
-            for key in &present_keys {
-                let cell = trial
-                    .columns
-                    .iter()
-                    .find(|(ck, _)| ck == key)
-                    .map(|(_, v)| match v {
-                        CellValue::Number(n) => format!("{n:.6e}"),
-                        CellValue::Text(s) => s.clone(),
-                    })
-                    .unwrap_or_else(|| String::new());
-                row.push(cell);
-            }
+            row.extend(keys.iter().map(|k| match trial.snapshot.value_of(*k) {
+                CellValue::Number(n) => format!("{n:.6e}"),
+                CellValue::Text(s) => s,
+            }));
             writeln!(file, "{}", csv_row(&row))?;
         }
         Ok(())
@@ -661,8 +614,6 @@ mod tests {
         let batch = run_batch_comparison(&structure, 2.0, 5.5, 2.0);
         let a_ref = magnitude_to_amplitude(5.5);
         let body = calc_body_waves(2700.0, 30e9, 2.0, a_ref);
-        let (rd_x, rd_a) = batch.reductions(TmdMode::NsTmd).unwrap();
-
         let snap = ExportSnapshot {
             mw: 5.5,
             f0: 2.0,
@@ -674,20 +625,17 @@ mod tests {
             body,
             structure,
             mode: TmdMode::NsTmd,
-            max_g: 0.4,
-            max_xs: batch.nstmd.max_xs,
-            max_xd: batch.nstmd.max_xd,
-            rd_x: Some(rd_x),
-            rd_a: Some(rd_a),
-            max_xs_none: batch.none.max_xs,
-            max_xs_act: batch.nstmd.max_xs,
-            max_as_none: batch.none.max_as,
-            max_as_act: batch.nstmd.max_as,
+            peaks: Peaks::from_batch(&batch, TmdMode::NsTmd),
         };
 
-        let mut rec = StudyRecorder::default();
-        assert!(rec.start_study("Estudio Prueba".to_string()));
-        assert!(rec.record_trial("Arcilla NS-TMD", &snap));
+        let mut rec = StudyRecorder {
+            study_name: "Estudio Prueba".to_string(),
+            ..Default::default()
+        };
+        rec.record_trial("Arcilla NS-TMD", snap.clone());
+        rec.record_trial("", snap);
+        // Changing the selection afterwards applies to trials already recorded.
+        rec.selection.toggle(VarKey::Cd);
 
         let tmp = std::env::temp_dir();
         let xlsx_path = tmp.join("puentes_test_export.xlsx");
@@ -696,9 +644,51 @@ mod tests {
         rec.export_csv(&csv_path).unwrap();
 
         assert!(std::fs::metadata(&xlsx_path).unwrap().len() > 2000);
-        assert!(std::fs::read_to_string(&csv_path).unwrap().contains("Arcilla NS-TMD"));
+        let csv = std::fs::read_to_string(&csv_path).unwrap();
+        let lines: Vec<_> = csv.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].contains("Coeficiente del TMD"));
+        assert!(lines[1].starts_with("Arcilla NS-TMD,"));
+        assert!(lines[2].starts_with("Prueba 2,"));
+        assert!(
+            lines
+                .iter()
+                .all(|l| l.split(',').count() == rec.selection.count() + 2)
+        );
 
         let _ = std::fs::remove_file(&xlsx_path);
         let _ = std::fs::remove_file(&csv_path);
+    }
+
+    #[test]
+    fn unstable_configuration_never_exports_numbers() {
+        let structure = StructureParams {
+            alpha: -0.95,
+            mu: 0.20,
+            ..Default::default()
+        };
+        let batch = run_batch_comparison(&structure, 2.0, 6.0, 1.0);
+        let snap = ExportSnapshot {
+            mw: 6.0,
+            f0: 2.0,
+            rho: 2700.0,
+            g_gpa: 30.0,
+            a_ref: 1e-6,
+            soil: SoilKind::Rock,
+            amp_factor: 1.0,
+            body: calc_body_waves(2700.0, 30e9, 2.0, 1e-6),
+            structure,
+            mode: TmdMode::NsTmd,
+            peaks: Peaks::from_batch(&batch, TmdMode::NsTmd),
+        };
+        for key in [
+            VarKey::MaxXs,
+            VarKey::MaxXd,
+            VarKey::RdX,
+            VarKey::RdA,
+            VarKey::MaxAsAct,
+        ] {
+            assert!(matches!(snap.value_of(key), CellValue::Text(t) if t == "Inestable"));
+        }
     }
 }

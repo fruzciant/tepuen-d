@@ -1,4 +1,3 @@
-use std::collections::VecDeque;
 use std::f64::consts::PI;
 
 /// Active structural damping mode for the cable-stayed bridge.
@@ -182,18 +181,30 @@ pub fn ricker_wave(t: f64, tp: f64, fp: f64) -> f64 {
     (1.0 - 2.0 * u2) * (-u2).exp()
 }
 
-const RICKER_PEAKS: [(f64, f64); 5] = [
-    (2.0, 1.0),
-    (2.8, -0.7),
-    (3.5, 0.5),
-    (4.1, -0.4),
-    (5.0, 0.3),
-];
+const RICKER_PEAKS: [(f64, f64); 5] =
+    [(2.0, 1.0), (2.8, -0.7), (3.5, 0.5), (4.1, -0.4), (5.0, 0.3)];
+
+/// Standard gravity [m/s²].
+pub const G0: f64 = 9.80665;
+/// Assumed distance from the site to the fault rupture [km].
+pub const SITE_DISTANCE_KM: f64 = 40.0;
+/// Magnitude range offered by the app. The upper bound is the limit of the regression.
+pub const MW_RANGE: (f64, f64) = (3.0, 7.7);
+/// Below this magnitude the regression is extrapolated.
+pub const MW_REGRESSION_MIN: f64 = 5.0;
+
+/// Median peak horizontal acceleration on rock [m/s²], Joyner & Boore (1981):
+/// `log10 A[g] = -1.02 + 0.249 M - log10 r - 0.00255 r`, `r = sqrt(d² + 7.3²)`.
+/// Source: USGS Open-File Report 82-591, eq. 4, with P = 0 (50th percentile).
+pub fn peak_rock_accel(mw: f64, distance_km: f64) -> f64 {
+    let r = distance_km.hypot(7.3);
+    10f64.powf(-1.02 + 0.249 * mw - r.log10() - 0.00255 * r) * G0
+}
 
 /// Instantaneous ground acceleration `a_g(t)` [m/s²] scaled by Mw and soil amplification.
 pub fn ground_accel(t: f64, fp: f64, mw: f64, soil_amp: f64) -> f64 {
     let fp = fp.max(0.5);
-    let scale = 10f64.powf(1.5 * mw - 8.0) * soil_amp;
+    let scale = peak_rock_accel(mw, SITE_DISTANCE_KM) * soil_amp;
     let mut ag = 0.0;
     for &(tp, amp) in &RICKER_PEAKS {
         ag += amp * ricker_wave(t, tp, fp);
@@ -302,44 +313,56 @@ pub fn run_simulation(coeffs: &OdeCoeffs, accel: &[f64], dt: f64) -> BatchTrajec
     }
 }
 
-/// Full 3-way batch comparison (`None`, `Tmd`, `NsTmd`) over 12 s at `dt = 0.005 s`.
+/// Linear interpolation of a series sampled every [`BATCH_DT`], clamped to its ends.
+pub fn sample_at(series: &[f64], t: f64) -> f64 {
+    let Some(last) = series.len().checked_sub(1) else {
+        return 0.0;
+    };
+    let pos = (t / BATCH_DT).clamp(0.0, last as f64);
+    let i = pos as usize;
+    let next = series[(i + 1).min(last)];
+    series[i] + (next - series[i]) * (pos - i as f64)
+}
+
+/// Response of the three control modes to the same accelerogram.
 #[derive(Debug, Clone)]
 pub struct BatchComparison {
-    pub dt: f64,
     pub accel: Vec<f64>,
+    pub max_ground: f64,
     pub none: BatchTrajectory,
     pub tmd: BatchTrajectory,
-    pub nstmd: BatchTrajectory,
-    pub nstmd_stable: bool,
+    /// `None` when the negative stiffness makes the system unstable.
+    pub nstmd: Option<BatchTrajectory>,
 }
 
 impl BatchComparison {
-    pub fn trajectory(&self, mode: TmdMode) -> &BatchTrajectory {
+    /// Trajectory for `mode`, or `None` if that configuration is unstable.
+    pub fn trajectory(&self, mode: TmdMode) -> Option<&BatchTrajectory> {
         match mode {
-            TmdMode::None => &self.none,
-            TmdMode::Tmd => &self.tmd,
-            TmdMode::NsTmd => &self.nstmd,
+            TmdMode::None => Some(&self.none),
+            TmdMode::Tmd => Some(&self.tmd),
+            TmdMode::NsTmd => self.nstmd.as_ref(),
         }
     }
 
-    /// Percentage reduction in peak displacement and peak absolute acceleration
-    /// for `mode` compared to uncontrolled (`None`). Returns `None` for `TmdMode::None`.
+    /// Percentage reduction in peak displacement and peak absolute acceleration against
+    /// the uncontrolled bridge. `None` for the uncontrolled mode and unstable systems.
     pub fn reductions(&self, mode: TmdMode) -> Option<(f64, f64)> {
         if mode == TmdMode::None {
             return None;
         }
-        let active = self.trajectory(mode);
-        let rd_x = if self.none.max_xs > 1e-18 {
-            (self.none.max_xs - active.max_xs) / self.none.max_xs * 100.0
-        } else {
-            0.0
+        let active = self.trajectory(mode)?;
+        let cut = |base: f64, now: f64| {
+            if base > 1e-18 {
+                (base - now) / base * 100.0
+            } else {
+                0.0
+            }
         };
-        let rd_a = if self.none.max_as > 1e-18 {
-            (self.none.max_as - active.max_as) / self.none.max_as * 100.0
-        } else {
-            0.0
-        };
-        Some((rd_x, rd_a))
+        Some((
+            cut(self.none.max_xs, active.max_xs),
+            cut(self.none.max_as, active.max_as),
+        ))
     }
 }
 
@@ -352,170 +375,16 @@ pub fn run_batch_comparison(
     mw: f64,
     soil_amp: f64,
 ) -> BatchComparison {
-    let n_steps = (BATCH_DURATION_S / BATCH_DT).round() as usize;
+    let n_steps = (BATCH_DURATION_S / BATCH_DT).round() as usize + 1;
     let accel = build_accelerogram(BATCH_DT, n_steps, f0, mw, soil_amp);
-    let stab = structure.stability();
-
-    let none = run_simulation(&structure.ode_coeffs(TmdMode::None), &accel, BATCH_DT);
-    let tmd = run_simulation(&structure.ode_coeffs(TmdMode::Tmd), &accel, BATCH_DT);
-    let nstmd = if stab.stable {
-        run_simulation(&structure.ode_coeffs(TmdMode::NsTmd), &accel, BATCH_DT)
-    } else {
-        tmd.clone()
-    };
+    let run = |mode| run_simulation(&structure.ode_coeffs(mode), &accel, BATCH_DT);
 
     BatchComparison {
-        dt: BATCH_DT,
+        max_ground: accel.iter().fold(0.0, |m, a| a.abs().max(m)),
+        none: run(TmdMode::None),
+        tmd: run(TmdMode::Tmd),
+        nstmd: structure.stability().stable.then(|| run(TmdMode::NsTmd)),
         accel,
-        none,
-        tmd,
-        nstmd,
-        nstmd_stable: stab.stable,
-    }
-}
-
-/// Time-series sample point for real-time channels.
-#[derive(Debug, Clone, Copy)]
-pub struct Sample {
-    pub t: f64,
-    pub v: f64,
-}
-
-/// Real-time fixed-substep RK4 integrator for smooth 60–120 FPS animation.
-/// Fixes the original JS variable-dt instability by sub-stepping at `<= 0.002 s`.
-#[derive(Debug, Clone)]
-pub struct LiveSimulator {
-    pub time: f64,
-    state: [f64; 4],
-    pub hist_ground: VecDeque<Sample>,
-    pub hist_struct: VecDeque<Sample>,
-    pub hist_tmd: VecDeque<Sample>,
-    pub hist_body_pos: VecDeque<Sample>,
-    pub max_ground: f64,
-    pub max_struct: f64,
-    pub max_tmd: f64,
-    max_samples: usize,
-}
-
-impl Default for LiveSimulator {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl LiveSimulator {
-    pub fn new() -> Self {
-        Self {
-            time: 0.0,
-            state: [0.0; 4],
-            hist_ground: VecDeque::with_capacity(2048),
-            hist_struct: VecDeque::with_capacity(2048),
-            hist_tmd: VecDeque::with_capacity(2048),
-            hist_body_pos: VecDeque::with_capacity(1024),
-            max_ground: 1e-12,
-            max_struct: 1e-12,
-            max_tmd: 1e-12,
-            max_samples: 2400,
-        }
-    }
-
-    pub fn reset_all(&mut self) {
-        self.time = 0.0;
-        self.state = [0.0; 4];
-        self.hist_ground.clear();
-        self.hist_struct.clear();
-        self.hist_tmd.clear();
-        self.hist_body_pos.clear();
-        self.max_ground = 1e-12;
-        self.max_struct = 1e-12;
-        self.max_tmd = 1e-12;
-    }
-
-    /// Resets the structural state & traces when switching TMD mode, matching original behavior
-    /// while keeping time continuous or restarting cleanly.
-    pub fn reset_structural_state(&mut self) {
-        self.state = [0.0; 4];
-        self.hist_struct.clear();
-        self.hist_tmd.clear();
-        self.max_struct = 1e-12;
-        self.max_tmd = 1e-12;
-    }
-
-    pub fn clear_body_history(&mut self) {
-        self.hist_body_pos.clear();
-    }
-
-    pub fn current_xs(&self) -> f64 {
-        self.state[0]
-    }
-
-    pub fn current_xd(&self) -> f64 {
-        self.state[2]
-    }
-
-    /// Advances simulation by `dt_sim` seconds using sub-steps `<= 0.002 s` for numerical stability.
-    pub fn advance(
-        &mut self,
-        dt_sim: f64,
-        structure: &StructureParams,
-        mode: TmdMode,
-        f0: f64,
-        mw: f64,
-        soil_amp: f64,
-        body_omega: f64,
-        body_amp: f64,
-    ) {
-        let dt_sim = dt_sim.clamp(0.0, 0.05);
-        if dt_sim <= 0.0 {
-            return;
-        }
-        let sub_dt_max = 0.002;
-        let substeps = ((dt_sim / sub_dt_max).ceil() as usize).max(1);
-        let h = dt_sim / substeps as f64;
-        let stab = structure.stability();
-        let coeffs = structure.ode_coeffs(mode);
-
-        let mut last_ag = 0.0;
-        for _ in 0..substeps {
-            self.time += h;
-            let ag = ground_accel(self.time, f0, mw, soil_amp);
-            last_ag = ag;
-            if mode == TmdMode::NsTmd && !stab.stable {
-                self.state = [0.0; 4];
-            } else {
-                self.state = rk4_step(&coeffs, self.state, ag, h);
-                // Guard against numeric blowup if parameters are extreme.
-                if !self.state[0].is_finite() || self.state[0].abs() > 1e4 {
-                    self.state = [0.0; 4];
-                }
-            }
-        }
-
-        let t = self.time;
-        let xs = self.state[0];
-        let xd = self.state[2];
-
-        Self::push_capped(&mut self.hist_ground, Sample { t, v: last_ag }, self.max_samples);
-        Self::push_capped(&mut self.hist_struct, Sample { t, v: xs }, self.max_samples);
-        Self::push_capped(&mut self.hist_tmd, Sample { t, v: xd }, self.max_samples);
-        let u_body = body_amp * (-body_omega * t).sin();
-        Self::push_capped(&mut self.hist_body_pos, Sample { t, v: u_body }, 1200);
-
-        self.max_ground = self.max_ground.max(last_ag.abs());
-        self.max_struct = self.max_struct.max(xs.abs());
-        self.max_tmd = self.max_tmd.max(xd.abs());
-    }
-
-    /// Replays a fresh seismic pulse from `t = 0` so the user can re-watch the Ricker event anytime.
-    pub fn replay_seismic_event(&mut self) {
-        self.reset_all();
-    }
-
-    fn push_capped(buf: &mut VecDeque<Sample>, s: Sample, cap: usize) {
-        if buf.len() >= cap {
-            buf.pop_front();
-        }
-        buf.push_back(s);
     }
 }
 
@@ -539,29 +408,46 @@ mod tests {
     }
 
     #[test]
-    fn nstmd_reduces_response_on_default_bridge() {
-        let params = StructureParams::default();
-        let batch = run_batch_comparison(&params, 2.0, 6.0, 2.0);
-        assert!(batch.nstmd_stable);
-        assert!(batch.none.max_xs > 0.0);
-        let (rd_x_tmd, _) = batch.reductions(TmdMode::Tmd).unwrap();
-        let (rd_x_ns, _) = batch.reductions(TmdMode::NsTmd).unwrap();
-        // Both TMD and NS-TMD should reduce structural displacement under resonant Ricker loading
-        assert!(rd_x_tmd > 0.0, "expected TMD reduction, got {rd_x_tmd}");
-        assert!(rd_x_ns > 0.0, "expected NS-TMD reduction, got {rd_x_ns}");
+    fn rock_accel_matches_hand_computed_values() {
+        // r = sqrt(40² + 7.3²) = 40.6607 km
+        // M 5.0: log A = -1.02 + 1.245 - 1.609175 - 0.103685 = -1.487860 -> 0.032519 g
+        assert!((peak_rock_accel(5.0, 40.0) / G0 - 0.032519).abs() < 1e-5);
+        // M 7.5: log A = -0.865360 -> 0.136345 g
+        assert!((peak_rock_accel(7.5, 40.0) / G0 - 0.136345).abs() < 1e-5);
     }
 
     #[test]
-    fn live_simulator_matches_batch_closely() {
-        let params = StructureParams::default();
-        let batch = run_batch_comparison(&params, 2.0, 5.0, 1.0);
-        let mut live = LiveSimulator::new();
-        // Advance 3.0 seconds in 16ms frames
-        for _ in 0..187 {
-            live.advance(0.016, &params, TmdMode::NsTmd, 2.0, 5.0, 1.0, 4.0 * PI, 1e-6);
+    fn reductions_do_not_depend_on_the_magnitude_scale() {
+        // The model is linear, so the study's percentages survive the recalibration.
+        // Reference values computed with the original scale 10^(1.5 Mw - 8) at Mw 5.
+        for mw in [3.0, 5.0, 7.7] {
+            let b = run_batch_comparison(&StructureParams::default(), 2.0, mw, 1.0);
+            let (tmd, _) = b.reductions(TmdMode::Tmd).unwrap();
+            let (ns, _) = b.reductions(TmdMode::NsTmd).unwrap();
+            assert!((tmd - 26.1).abs() < 0.1, "TMD {tmd}");
+            assert!((ns - 33.0).abs() < 0.1, "NS-TMD {ns}");
         }
-        assert!(live.max_struct > 0.0);
-        assert!(live.current_xs().is_finite());
-        assert!(batch.nstmd.max_xs > 0.0);
+    }
+
+    #[test]
+    fn unstable_nstmd_reports_no_results() {
+        let params = StructureParams {
+            alpha: -0.95,
+            mu: 0.20,
+            ..Default::default()
+        };
+        let b = run_batch_comparison(&params, 2.0, 6.0, 1.0);
+        assert!(b.trajectory(TmdMode::NsTmd).is_none());
+        assert!(b.reductions(TmdMode::NsTmd).is_none());
+        assert!(b.reductions(TmdMode::Tmd).is_some());
+    }
+
+    #[test]
+    fn sampling_interpolates_and_clamps() {
+        let s = [0.0, 1.0, 3.0];
+        assert_eq!(sample_at(&s, -1.0), 0.0);
+        assert!((sample_at(&s, 1.5 * BATCH_DT) - 2.0).abs() < 1e-9);
+        assert_eq!(sample_at(&s, 99.0), 3.0);
+        assert_eq!(sample_at(&[], 1.0), 0.0);
     }
 }
