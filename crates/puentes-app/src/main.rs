@@ -30,23 +30,20 @@ use crate::views::soils::Surface;
 use crate::views::study::{BODY_SCROLL, HEAD_SCROLL};
 use crate::views::waves::Tab;
 
-/// Keeps the window and the renderer on the same display server.
+/// Leaves OpenGL out of the graphics options.
 ///
-/// Without `WAYLAND_DISPLAY` the window opens on X11, but wgpu still finds any Wayland session of
-/// the same user through the default `wayland-0` socket, and its OpenGL backend then crashes when
-/// it receives an X11 window. An empty value means X11 for both.
-#[cfg(target_os = "linux")]
-fn pin_display_server() {
-    let unset = |name| std::env::var_os(name).is_none_or(|value| value.is_empty());
-    if unset("WAYLAND_DISPLAY") && unset("WAYLAND_SOCKET") {
+/// iced draws no canvas shapes through it, so the bridge and the curves would be missing, and it
+/// crashes when an X11 window opens while the same user has a Wayland session. Without Vulkan,
+/// DirectX 12 or Metal, iced falls back to its software renderer, which draws everything.
+fn avoid_opengl() {
+    if std::env::var_os("WGPU_BACKEND").is_none() {
         // SAFETY: first call in `main`, before any other thread exists.
-        unsafe { std::env::set_var("WAYLAND_DISPLAY", "") };
+        unsafe { std::env::set_var("WGPU_BACKEND", "vulkan,dx12,metal") };
     }
 }
 
 fn main() -> iced::Result {
-    #[cfg(target_os = "linux")]
-    pin_display_server();
+    avoid_opengl();
 
     iced::application(App::new, App::update, App::view)
         .title("Puentes")
