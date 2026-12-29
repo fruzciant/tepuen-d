@@ -68,6 +68,7 @@ jobs:
           mkdir -p dist/puentes
           cp target/release/puentes LICENSE dist/puentes/
           cp crates/puentes-app/assets/fonts/OFL.txt dist/puentes/IBM-Plex-OFL.txt
+          cp packaging/linux/* dist/puentes/
           tar -C dist -czf "${{ matrix.package }}" puentes
 
       - name: Compilar (macOS, Intel y Apple Silicon)
@@ -81,7 +82,7 @@ jobs:
           lipo -create -output "$contents/MacOS/puentes" \
             target/x86_64-apple-darwin/release/puentes \
             target/aarch64-apple-darwin/release/puentes
-          cp LICENSE "$contents/Resources/"
+          cp LICENSE packaging/macos/Puentes.icns "$contents/Resources/"
           cp crates/puentes-app/assets/fonts/OFL.txt "$contents/Resources/IBM-Plex-OFL.txt"
           sed "s/@VERSION@/$version/" packaging/Info.plist > "$contents/Info.plist"
           plutil -lint "$contents/Info.plist"
@@ -181,6 +182,7 @@ jobs:
         run: |
           cd paquetes
           sha256sum puentes-* > SHA256SUMS.txt
+          cat ../packaging/cambios.md ../packaging/descargas.md > notas.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Puentes ${GITHUB_REF_NAME#v}" --notes-file ../packaging/descargas.md \
+            --title "Puentes ${GITHUB_REF_NAME#v}" --notes-file notas.md \
             puentes-* SHA256SUMS.txt

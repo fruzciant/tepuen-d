@@ -43,7 +43,7 @@ cargo test --workspace
 
 El ejecutable queda en `target/release/puentes` (`puentes.exe` en Windows). Añade `-j 2` si el equipo se calienta al compilar.
 
-GitHub Actions compila y prueba los tres sistemas con cada cambio en `main`. Para publicar una versión, sube el número en `Cargo.toml` y envía una etiqueta igual (`v1.0.1`, por ejemplo): los paquetes aparecen solos en Releases.
+GitHub Actions compila y prueba los tres sistemas con cada cambio en `main`. Para publicar una versión, sube el número en `Cargo.toml`, escribe las novedades en `packaging/cambios.md` y envía una etiqueta igual (`v1.0.1`, por ejemplo): los paquetes aparecen solos en Releases.
 
 ## Modelo
 

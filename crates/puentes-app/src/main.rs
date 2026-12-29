@@ -58,6 +58,18 @@ fn main() -> iced::Result {
         .window(window::Settings {
             size: Size::new(1420.0, 900.0),
             min_size: Some(Size::new(1100.0, 700.0)),
+            icon: window::icon::from_rgba(
+                include_bytes!("../assets/icon-64.rgba").to_vec(),
+                64,
+                64,
+            )
+            .ok(),
+            // Matches the .desktop file, so the dock shows the right name and icon.
+            #[cfg(target_os = "linux")]
+            platform_specific: window::settings::PlatformSpecific {
+                application_id: "io.github.fruzciant.puentes".into(),
+                ..Default::default()
+            },
             ..window::Settings::default()
         })
         .run()

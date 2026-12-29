@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Puentes
+GenericName=Simulador sísmico de puentes
+Comment=Respuesta sísmica de un puente atirantado con TMD y NS-TMD
+Exec=puentes
+Icon=io.github.fruzciant.puentes
+Terminal=false
+Categories=Education;Engineering;
+Keywords=puente;sismo;terremoto;amortiguador;TMD;ondas;
+StartupWMClass=io.github.fruzciant.puentes

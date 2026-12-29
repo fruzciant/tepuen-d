@@ -10,6 +10,8 @@
     <string>io.github.fruzciant.puentes</string>
     <key>CFBundleExecutable</key>
     <string>puentes</string>
+    <key>CFBundleIconFile</key>
+    <string>Puentes</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
