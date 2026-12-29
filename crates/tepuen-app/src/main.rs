@@ -17,7 +17,7 @@ use iced::widget::canvas::Cache;
 use iced::widget::operation::AbsoluteOffset;
 use iced::widget::{column, container, row};
 use iced::{Element, Fill, Size, Subscription, Task, window};
-use puentes_core::{
+use tepuen_core::{
     BatchComparison, ExportSnapshot, Peaks, SCENARIO_PRESETS, ScenarioPreset, SoilKind,
     StructureParams, StudyRecorder, TmdMode, TrialRecord, VarGroup, VarKey, calc_body_waves,
     magnitude_to_amplitude, run_batch_comparison, soil_amp_factor,
@@ -46,7 +46,7 @@ fn main() -> iced::Result {
     avoid_opengl();
 
     iced::application(App::new, App::update, App::view)
-        .title("Puentes")
+        .title("Tepuen-D")
         .subscription(App::subscription)
         .theme(|app: &App| app.theme.iced())
         .scale_factor(|app: &App| if app.presenting { 1.35 } else { 1.0 })
@@ -67,7 +67,7 @@ fn main() -> iced::Result {
             // Matches the .desktop file, so the dock shows the right name and icon.
             #[cfg(target_os = "linux")]
             platform_specific: window::settings::PlatformSpecific {
-                application_id: "io.github.fruzciant.puentes".into(),
+                application_id: "io.github.fruzciant.tepuen-d".into(),
                 ..Default::default()
             },
             ..window::Settings::default()

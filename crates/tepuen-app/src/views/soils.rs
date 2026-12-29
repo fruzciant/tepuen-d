@@ -1,6 +1,6 @@
 use iced::widget::{canvas, column, row, space, text};
 use iced::{Element, Fill};
-use puentes_core::{SoilKind, TmdMode, calc_soil_wave, magnitude_to_amplitude};
+use tepuen_core::{SoilKind, TmdMode, calc_soil_wave, magnitude_to_amplitude};
 
 use crate::canvas::particles::{Motion, Particles};
 use crate::theme::{BODY, MEDIUM, SEMIBOLD};

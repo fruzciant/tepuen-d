@@ -1,7 +1,7 @@
 //! The three responses on the same axes, displacement above and acceleration below.
 use iced::widget::canvas::{self, Action, Cache, Event, Geometry, Path, Stroke};
 use iced::{Point, Rectangle, Renderer, Size, Theme, mouse};
-use puentes_core::{BATCH_DURATION_S, BatchComparison, BatchTrajectory, TmdMode, sample_at};
+use tepuen_core::{BATCH_DURATION_S, BatchComparison, BatchTrajectory, TmdMode, sample_at};
 
 use super::draw::{self, Label, dashed, line};
 use super::traces::{Scrub, scrub, scrub_cursor};

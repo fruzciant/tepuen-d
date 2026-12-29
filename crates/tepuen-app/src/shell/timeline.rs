@@ -3,7 +3,7 @@ use iced::widget::{Row, button, canvas as canvas_widget, container, row, slider,
 use iced::{
     Center, Color, Element, Fill, Length, Point, Rectangle, Renderer, Shrink, Size, Theme, mouse,
 };
-use puentes_core::{BATCH_DURATION_S, TmdMode};
+use tepuen_core::{BATCH_DURATION_S, TmdMode};
 
 use crate::canvas::draw;
 use crate::theme::{self, MEDIUM, SMALL};

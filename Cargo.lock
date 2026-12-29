@@ -2414,24 +2414,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
-name = "puentes-app"
-version = "1.0.2"
-dependencies = [
- "iced",
- "puentes-core",
- "rfd",
- "winresource",
-]
-
-[[package]]
-name = "puentes-core"
-version = "1.0.2"
-dependencies = [
- "chrono",
- "rust_xlsxwriter",
-]
-
-[[package]]
 name = "quick-xml"
 version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3032,6 +3014,24 @@ dependencies = [
  "once_cell",
  "rustix 1.1.7",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tepuen-app"
+version = "1.1.0"
+dependencies = [
+ "iced",
+ "rfd",
+ "tepuen-core",
+ "winresource",
+]
+
+[[package]]
+name = "tepuen-core"
+version = "1.1.0"
+dependencies = [
+ "chrono",
+ "rust_xlsxwriter",
 ]
 
 [[package]]

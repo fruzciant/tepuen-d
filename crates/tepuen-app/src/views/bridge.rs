@@ -1,6 +1,6 @@
 use iced::widget::{canvas, column};
 use iced::{Element, Fill, FillPortion};
-use puentes_core::TmdMode;
+use tepuen_core::TmdMode;
 
 use crate::canvas::bridge::BridgeScene;
 use crate::canvas::traces::Traces;

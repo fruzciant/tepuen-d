@@ -1,5 +1,6 @@
 ## Cambios
 
-- **Icono propio** en Windows, macOS y Linux.
-- **Linux:** el paquete trae `instalar.sh`, que añade Puentes al menú de aplicaciones sin `sudo`. La ventana ya aparece en el dock con su nombre y su icono.
+- **Nombre nuevo:** Puentes ahora se llama Tepuen-D.
+- **Autoría:** Daniel Socarras, creador del simulador original, figura como autor principal en la licencia y en el README.
+- **Linux:** `instalar.sh` quita la versión anterior, Puentes, al instalar esta.
 

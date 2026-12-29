@@ -46,9 +46,9 @@ jobs:
       matrix:
         include:
           # Ubuntu 22.04 para que funcione también en distribuciones con glibc 2.35.
-          - { name: Linux, os: ubuntu-22.04, package: puentes-linux-x86_64.tar.gz }
-          - { name: macOS, os: macos-latest, package: puentes-macos-universal.zip }
-          - { name: Windows, os: windows-latest, package: puentes-windows-x86_64.zip }
+          - { name: Linux, os: ubuntu-22.04, package: tepuen-d-linux-x86_64.tar.gz }
+          - { name: macOS, os: macos-latest, package: tepuen-d-macos-universal.zip }
+          - { name: Windows, os: windows-latest, package: tepuen-d-windows-x86_64.zip }
     defaults:
       run:
         shell: bash
@@ -64,31 +64,31 @@ jobs:
       - name: Compilar (Linux)
         if: runner.os == 'Linux'
         run: |
-          cargo build --release --locked -p puentes-app
-          mkdir -p dist/puentes
-          cp target/release/puentes LICENSE dist/puentes/
-          cp crates/puentes-app/assets/fonts/OFL.txt dist/puentes/IBM-Plex-OFL.txt
-          cp packaging/linux/* dist/puentes/
-          tar -C dist -czf "${{ matrix.package }}" puentes
+          cargo build --release --locked -p tepuen-app
+          mkdir -p dist/tepuen-d
+          cp target/release/tepuen-d LICENSE dist/tepuen-d/
+          cp crates/tepuen-app/assets/fonts/OFL.txt dist/tepuen-d/IBM-Plex-OFL.txt
+          cp packaging/linux/* dist/tepuen-d/
+          tar -C dist -czf "${{ matrix.package }}" tepuen-d
 
       - name: Compilar (macOS, Intel y Apple Silicon)
         if: runner.os == 'macOS'
         run: |
           rustup target add x86_64-apple-darwin aarch64-apple-darwin
-          cargo build --release --locked -p puentes-app --target x86_64-apple-darwin --target aarch64-apple-darwin
+          cargo build --release --locked -p tepuen-app --target x86_64-apple-darwin --target aarch64-apple-darwin
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          contents=dist/Puentes.app/Contents
+          contents=dist/Tepuen-D.app/Contents
           mkdir -p "$contents/MacOS" "$contents/Resources"
-          lipo -create -output "$contents/MacOS/puentes" \
-            target/x86_64-apple-darwin/release/puentes \
-            target/aarch64-apple-darwin/release/puentes
-          cp LICENSE packaging/macos/Puentes.icns "$contents/Resources/"
-          cp crates/puentes-app/assets/fonts/OFL.txt "$contents/Resources/IBM-Plex-OFL.txt"
+          lipo -create -output "$contents/MacOS/tepuen-d" \
+            target/x86_64-apple-darwin/release/tepuen-d \
+            target/aarch64-apple-darwin/release/tepuen-d
+          cp LICENSE packaging/macos/Tepuen-D.icns "$contents/Resources/"
+          cp crates/tepuen-app/assets/fonts/OFL.txt "$contents/Resources/IBM-Plex-OFL.txt"
           sed "s/@VERSION@/$version/" packaging/Info.plist > "$contents/Info.plist"
           plutil -lint "$contents/Info.plist"
-          codesign --force --sign - dist/Puentes.app
-          codesign --verify --strict dist/Puentes.app
-          ditto -c -k --keepParent dist/Puentes.app "${{ matrix.package }}"
+          codesign --force --sign - dist/Tepuen-D.app
+          codesign --verify --strict dist/Tepuen-D.app
+          ditto -c -k --keepParent dist/Tepuen-D.app "${{ matrix.package }}"
 
       - name: Compilar (Windows)
         if: runner.os == 'Windows'
@@ -96,11 +96,11 @@ jobs:
           # Incluye el runtime de Visual C++ para no pedir su instalación.
           RUSTFLAGS: -C target-feature=+crt-static
         run: |
-          cargo build --release --locked -p puentes-app
-          mkdir -p dist/puentes
-          cp target/release/puentes.exe LICENSE dist/puentes/
-          cp crates/puentes-app/assets/fonts/OFL.txt dist/puentes/IBM-Plex-OFL.txt
-          cd dist && 7z a -tzip "../${{ matrix.package }}" puentes
+          cargo build --release --locked -p tepuen-app
+          mkdir -p dist/tepuen-d
+          cp target/release/tepuen-d.exe LICENSE dist/tepuen-d/
+          cp crates/tepuen-app/assets/fonts/OFL.txt dist/tepuen-d/IBM-Plex-OFL.txt
+          cd dist && 7z a -tzip "../${{ matrix.package }}" tepuen-d
 
       - name: Abrir la aplicación (Linux)
         if: runner.os == 'Linux'
@@ -110,7 +110,7 @@ jobs:
           export DISPLAY=:99
           Xvfb :99 -screen 0 1440x900x24 &
           sleep 2
-          ./dist/puentes/puentes &
+          ./dist/tepuen-d/tepuen-d &
           app=$!
           sleep 12
           import -window root captura.png
@@ -120,17 +120,17 @@ jobs:
       - name: Abrir la aplicación (macOS)
         if: runner.os == 'macOS'
         run: |
-          open dist/Puentes.app
+          open dist/Tepuen-D.app
           sleep 12
           screencapture -x captura.png || echo "::warning::No se pudo tomar la captura"
-          pgrep -x puentes
-          pkill -x puentes
+          pgrep -x tepuen-d
+          pkill -x tepuen-d
 
       - name: Abrir la aplicación (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $app = Start-Process dist/puentes/puentes.exe -PassThru
+          $app = Start-Process dist/tepuen-d/tepuen-d.exe -PassThru
           Start-Sleep 12
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -181,8 +181,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd paquetes
-          sha256sum puentes-* > SHA256SUMS.txt
+          sha256sum tepuen-d-* > SHA256SUMS.txt
           cat ../packaging/cambios.md ../packaging/descargas.md > notas.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Puentes ${GITHUB_REF_NAME#v}" --notes-file notas.md \
-            puentes-* SHA256SUMS.txt
+            --title "Tepuen-D ${GITHUB_REF_NAME#v}" --notes-file notas.md \
+            tepuen-d-* SHA256SUMS.txt

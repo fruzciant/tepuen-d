@@ -1,6 +1,6 @@
 use iced::widget::{canvas, column, container, row, scrollable, text};
 use iced::{Center, Color, Element, Fill, FillPortion, Shrink};
-use puentes_core::{EARTH_LAYERS, calc_body_waves, calc_layer_params, magnitude_to_amplitude};
+use tepuen_core::{EARTH_LAYERS, calc_body_waves, calc_layer_params, magnitude_to_amplitude};
 
 use crate::canvas::chart::{Curve, Phase};
 use crate::canvas::earth::EarthSection;

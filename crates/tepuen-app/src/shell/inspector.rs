@@ -3,7 +3,7 @@ use iced::widget::{
     button, checkbox, column, container, pick_list, radio, row, scrollable, space, text,
 };
 use iced::{Center, Element, Fill};
-use puentes_core::{MW_RANGE, MW_REGRESSION_MIN, SCENARIO_PRESETS, SoilKind, TmdMode, VarGroup};
+use tepuen_core::{MW_RANGE, MW_REGRESSION_MIN, SCENARIO_PRESETS, SoilKind, TmdMode, VarGroup};
 
 use super::timeline::surface_choice;
 use crate::theme::{self, SMALL};

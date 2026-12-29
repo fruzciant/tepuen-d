@@ -4,7 +4,7 @@ use iced::alignment::Horizontal;
 use iced::widget::scrollable::{Direction, Scrollbar, Viewport};
 use iced::widget::{button, column, container, row, scrollable, space, text, text_input};
 use iced::{Center, Element, Fill, Shrink};
-use puentes_core::{CellValue, ExportSnapshot, VarGroup, VarKey};
+use tepuen_core::{CellValue, ExportSnapshot, VarGroup, VarKey};
 
 use crate::theme::{self, BODY, MEDIUM, SEMIBOLD, SMALL, Tokens};
 use crate::widgets::{divider, num};

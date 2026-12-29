@@ -1,7 +1,7 @@
 use iced::alignment::Horizontal;
 use iced::widget::{canvas, column, container, row, text};
 use iced::{Center, Element, Fill, FillPortion};
-use puentes_core::TmdMode;
+use tepuen_core::TmdMode;
 
 use crate::canvas::overlay::{Overlay, Swatch};
 use crate::theme::{MEDIUM, SMALL};

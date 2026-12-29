@@ -3,7 +3,7 @@ use iced::font::Weight;
 use iced::theme::Palette as IcedPalette;
 use iced::widget::{button, checkbox, container, pick_list, radio, scrollable, slider, text_input};
 use iced::{Background, Border, Color, Font, Shadow, Theme, border};
-use puentes_core::{SoilKind, TmdMode};
+use tepuen_core::{SoilKind, TmdMode};
 
 pub const SANS: Font = Font::with_name("IBM Plex Sans");
 pub const MEDIUM: Font = Font {
@@ -76,7 +76,7 @@ impl AppTheme {
     pub fn iced(self) -> Theme {
         let t = self.tokens();
         Theme::custom(
-            "Puentes",
+            "Tepuen-D",
             IcedPalette {
                 background: t.bg,
                 text: t.ink,

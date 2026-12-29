@@ -444,7 +444,7 @@ impl StudyRecorder {
                 ("Total de pruebas", self.trials.len().to_string()),
                 (
                     "Simulador",
-                    concat!("Puentes ", env!("CARGO_PKG_VERSION")).to_string(),
+                    concat!("Tepuen-D ", env!("CARGO_PKG_VERSION")).to_string(),
                 ),
                 (
                     "Hoja «Serie actual»",
@@ -638,8 +638,8 @@ mod tests {
         rec.selection.toggle(VarKey::Cd);
 
         let tmp = std::env::temp_dir();
-        let xlsx_path = tmp.join("puentes_test_export.xlsx");
-        let csv_path = tmp.join("puentes_test_export.csv");
+        let xlsx_path = tmp.join("tepuen_test_export.xlsx");
+        let csv_path = tmp.join("tepuen_test_export.csv");
         rec.export_xlsx(&xlsx_path, Some(&batch)).unwrap();
         rec.export_csv(&csv_path).unwrap();
 

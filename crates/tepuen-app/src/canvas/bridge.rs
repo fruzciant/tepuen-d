@@ -2,7 +2,7 @@
 //! same bridge without a damper, both displaced on one shared scale.
 use iced::widget::canvas::{self, Cache, Frame, Geometry, Path};
 use iced::{Color, Point, Rectangle, Renderer, Size, Theme, mouse};
-use puentes_core::{BatchComparison, SoilKind, TmdMode, sample_at};
+use tepuen_core::{BatchComparison, SoilKind, TmdMode, sample_at};
 
 use super::draw::{self, Label, dashed, line};
 use crate::theme::{MEDIUM, Tokens, alpha};

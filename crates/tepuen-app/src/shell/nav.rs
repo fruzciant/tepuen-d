@@ -42,7 +42,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
     container(
         column![
-            container(text("Puentes").size(WORDMARK).font(SEMIBOLD)).padding([0, 22]),
+            container(text("Tepuen-D").size(WORDMARK).font(SEMIBOLD)).padding([0, 22]),
             space::vertical().height(24),
             column(sections).spacing(2),
             space::vertical(),

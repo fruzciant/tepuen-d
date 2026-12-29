@@ -1,7 +1,7 @@
 //! Three synchronized records over the whole event. Dragging on them moves the playback.
 use iced::widget::canvas::{self, Action, Cache, Event, Geometry, Path};
 use iced::{Color, Point, Rectangle, Renderer, Size, Theme, mouse};
-use puentes_core::{BATCH_DURATION_S, BatchComparison, TmdMode, sample_at};
+use tepuen_core::{BATCH_DURATION_S, BatchComparison, TmdMode, sample_at};
 
 use super::draw::{self, Label, dashed, line};
 use crate::Message;

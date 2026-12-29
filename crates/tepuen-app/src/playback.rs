@@ -1,7 +1,7 @@
 //! Playback position over the precomputed simulation.
 use std::time::Instant;
 
-use puentes_core::BATCH_DURATION_S;
+use tepuen_core::BATCH_DURATION_S;
 
 #[derive(Debug, Clone)]
 pub struct Playback {

@@ -1,7 +1,7 @@
 //! Section of the Earth. Every layer is a target: clicking it shows its waves below.
 use iced::widget::canvas::{self, Action, Cache, Event, Geometry, Path};
 use iced::{Color, Point, Rectangle, Renderer, Size, Theme, Vector, mouse};
-use puentes_core::EARTH_LAYERS;
+use tepuen_core::EARTH_LAYERS;
 
 use super::draw::{self, Label, line};
 use crate::Message;
