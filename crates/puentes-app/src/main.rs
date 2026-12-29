@@ -30,7 +30,24 @@ use crate::views::soils::Surface;
 use crate::views::study::{BODY_SCROLL, HEAD_SCROLL};
 use crate::views::waves::Tab;
 
+/// Keeps the window and the renderer on the same display server.
+///
+/// Without `WAYLAND_DISPLAY` the window opens on X11, but wgpu still finds any Wayland session of
+/// the same user through the default `wayland-0` socket, and its OpenGL backend then crashes when
+/// it receives an X11 window. An empty value means X11 for both.
+#[cfg(target_os = "linux")]
+fn pin_display_server() {
+    let unset = |name| std::env::var_os(name).is_none_or(|value| value.is_empty());
+    if unset("WAYLAND_DISPLAY") && unset("WAYLAND_SOCKET") {
+        // SAFETY: first call in `main`, before any other thread exists.
+        unsafe { std::env::set_var("WAYLAND_DISPLAY", "") };
+    }
+}
+
 fn main() -> iced::Result {
+    #[cfg(target_os = "linux")]
+    pin_display_server();
+
     iced::application(App::new, App::update, App::view)
         .title("Puentes")
         .subscription(App::subscription)
